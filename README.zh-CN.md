@@ -19,6 +19,28 @@
 - **导入导出** — CSV 进出，另可导出编译后的字典与 `.mo` 用于复核或迁移。
 - **多语言** — 标准 WordPress text domain，自带简体中文语言包。
 
+## 需要更多？Mloun Translate PRO
+
+本仓库这个插件就是功能完整的免费版。当站点真的要长期做多语言时，[Mloun Translate PRO](https://mloun.com/product/mloun-translate-pro/) 作为**独立插件**叠加在它之上提供生产级工作流：
+
+| | 免费版 | [PRO](https://mloun.com/product/mloun-translate-pro/) |
+|---|---|---|
+| 语言、可视化编辑器、hreflang、切换器 | 有 | 有 |
+| 机器翻译服务商 | DeepL、Google、DeepSeek | OpenAI、Qwen、GLM、Moonshot、Groq、OpenRouter、任意 OpenAI 兼容端点 |
+| HTML 安全翻译 | 按字符串 | 段落级，保留排版标记 |
+| 审校队列与批量批准 | — | 包含 |
+| 术语表与语气 | — | 按语言配置 |
+| 翻译 slug + 301 跳转 | — | 包含 |
+| 多语言 sitemap | — | 索引 + 每语言一份 |
+| 服务商预算上限 | 每日字符限制 | 费用预估与硬上限 |
+| 自动更新 | WordPress.org | 私有通道，绑定授权 |
+
+- **产品页与价格：** <https://mloun.com/product/mloun-translate-pro/>
+- **7 天免费试用，无需信用卡：** <https://mloun.com/free-trial/>
+- **功能总览：** <https://mloun.com/plugins/mloun-translate-pro/>
+
+PRO 需要先安装并启用本免费版插件。本仓库的任何功能都没有被阉割或限时——免费版可以独立长期使用。
+
 ## 安装
 
 ### 从 WordPress.org

@@ -19,6 +19,28 @@ Published on [WordPress.org](https://wordpress.org/plugins/mloun-translate/). Th
 - **Import and export** — CSV in and out, plus compiled dictionaries and `.mo` files for review or migration.
 - **Multilingual** — standard WordPress text domain, Chinese language pack included.
 
+## Need more? Mloun Translate PRO
+
+The plugin in this repository is the complete free version. When a store goes multilingual for real, [Mloun Translate PRO](https://mloun.com/product/mloun-translate-pro/) adds the production workflow on top of it — as a separate plugin, installed next to this one:
+
+| | Free | [PRO](https://mloun.com/product/mloun-translate-pro/) |
+|---|---|---|
+| Languages, visual editor, hreflang, switcher | Yes | Yes |
+| Machine translation providers | DeepL, Google, DeepSeek | OpenAI, Qwen, GLM, Moonshot, Groq, OpenRouter, any OpenAI-compatible endpoint |
+| HTML-safe translation | Per string | Paragraph-level, markup preserved |
+| Review queue & bulk approve | — | Included |
+| Glossary & tone of voice | — | Per language |
+| Translated slugs with 301 redirects | — | Included |
+| Multilingual sitemap | — | Index + one file per language |
+| Budget cap per provider | Daily character limit | Cost estimate & hard cap |
+| Automatic updates | WordPress.org | Private channel, licence-bound |
+
+- **Product page & pricing:** <https://mloun.com/product/mloun-translate-pro/>
+- **7-day free trial, no card required:** <https://mloun.com/free-trial/>
+- **Feature tour:** <https://mloun.com/plugins/mloun-translate-pro/>
+
+PRO requires this free plugin to be installed and active. Nothing here is limited or time-gated — the free version keeps working on its own.
+
 ## Installation
 
 ### From WordPress.org
