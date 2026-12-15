@@ -1,0 +1,143 @@
+=== Mloun Translate ===
+Contributors: hackenwu
+Tags: translation, multilingual, localization, language switcher, i18n
+Requires at least: 6.2
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 0.99.182
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Add extra languages without duplicating content: translations are stored in a dictionary and rendered at runtime.
+
+== Description ==
+
+Mloun Translate gives an existing WordPress site additional languages without cloning posts, pages or products and without editing a single theme or plugin file.
+
+**How it is different**
+
+* **No duplicated content.** One post, one page, one product. Translations live in a dedicated dictionary table (`{prefix}mlountr_strings`) keyed by language and source string.
+* **Nothing is written into themes or plugins.** Everything happens through filters at render time, so theme, plugin and core updates can never wipe your translations.
+* **Front-end visual editor.** Open any page in the target language with `?mlountr_edit=1`, click a sentence, type the translation and save - no page reload, no admin forms.
+* **Whole-paragraph or single-word editing.** Paragraphs that only contain inline formatting (strong, em, a, br, ...) are edited as one unit; anything else falls back to word-level editing so layout markup never leaks into the editor.
+* **Content coverage.** Elementor data, Gutenberg blocks, post fields, titles, terms, menus, WooCommerce product fields, image alt/title and gettext strings from themes and plugins.
+* **SEO basics built in.** html lang and dir plus a complete hreflang set with x-default and self-referencing canonical URLs, generated automatically for every language. Works alongside Yoast, Rank Math, SEOPress, AIOSEO and The SEO Framework.
+* **Language switcher.** Floating widget, menu item or shortcode, with bundled SVG flags and dropdown or inline layouts.
+* **Machine translation is optional.** Manual editing always works. DeepL, Google Translate and DeepSeek can be enabled for bulk translation, with a daily character limit so a mistake never becomes a surprise bill.
+* **Import and export.** CSV in and out, plus compiled dictionaries and .mo files for review or migration.
+
+**Requirements**
+
+WordPress 6.2 or newer and PHP 7.4 or newer. No extra plugin or account is required for manual translation.
+
+== Installation ==
+
+1. Upload the plugin folder to `/wp-content/plugins/` or install it through **Plugins -> Add New**.
+2. Activate the plugin through the **Plugins** screen.
+3. Go to **Mloun Translate -> Settings -> General** and tick the languages you want to offer.
+4. Open **Content translation**, scan your content, then translate by hand or with machine translation.
+
+== Frequently Asked Questions ==
+
+= Does it duplicate my content? =
+
+No. Your posts, pages and products stay single. Only translated strings are stored, keyed by language.
+
+= Will my theme updates break translations? =
+
+No. Nothing is written into the theme or plugin directories. Translations survive any theme, plugin or core update.
+
+= What about strings coming from theme code? =
+
+They are captured through the gettext filter and stored in the same dictionary, so you can translate them without editing a single .po or .mo file.
+
+= Does it work with Elementor and WooCommerce? =
+
+Yes. Elementor widget data is translated through its own filter chain, and WooCommerce product titles, descriptions and attributes are translated as content fields.
+
+= What happens if I disable machine translation? =
+
+Nothing is lost. Manual editing remains available, and previously machine-translated strings stay in the dictionary.
+
+== Screenshots ==
+
+1. Content translation: manage every string on the site in one list.
+2. Front-end visual editor: hover to show the pencil and edit any string inline.
+3. Language switcher on the front-end, in the header and menus.
+4. Tools: scanning, language packs (.mo) and dictionary maintenance.
+5. Interface translation: theme and plugin strings grouped by text domain.
+6. Language switcher settings with live preview.
+7. Auto translation provider settings (DeepL, Google, DeepSeek) with daily quota.
+
+== External services ==
+
+This plugin works without any external service. Machine translation is optional and only runs when an administrator saves a provider API key and presses a translation button. When that happens, the text of the strings being translated is sent to the selected provider together with the source and target language codes. No site URL, user account data, order data, IP address or usage statistics are sent, and nothing is sent while the plugin is idle or while a visitor browses the site.
+
+= DeepL SE =
+
+Used when "DeepL" is the selected provider. The strings queued for translation are sent to the DeepL translation API, which returns the translated strings.
+Sent: string content, source language, target language. Not sent: site URL, user data, IP address.
+Service provided by DeepL SE, Cologne, Germany.
+Terms: https://www.deepl.com/pro-license
+Privacy: https://www.deepl.com/privacy
+
+= Google Cloud Translation (and the public Google Translate endpoint) =
+
+Used when "Google Translate" is the selected provider. With an API key, strings are sent to Cloud Translation v2. Without a key, the plugin uses the public keyless endpoint translate.googleapis.com.
+Sent: string content, source language, target language. Not sent: site URL, user data, IP address.
+Service provided by Google LLC.
+Terms: https://cloud.google.com/terms
+Privacy: https://policies.google.com/privacy
+
+= DeepSeek =
+
+Used when "DeepSeek" is the selected provider. Queued strings are sent to the DeepSeek chat completions API together with a translation instruction, and translated strings are returned.
+Sent: string content, source language, target language. Not sent: site URL, user data, IP address.
+Service provided by Hangzhou DeepSeek Artificial Intelligence Co., Ltd.
+Terms: https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html
+Privacy: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
+
+The administrator can change or remove every key at any time from Settings, and no request is made to any of these services while no key is configured.
+
+Plugin privacy policy: https://mloun.com/privacy-policy/
+
+== Changelog ==
+
+= 0.99.100 =
+* Machine translation reloads the list when a batch finishes.
+* Shortcodes are never sent to a translation provider, so they keep working.
+* Language packs are served through override_load_textdomain, which also works when WordPress resolves text domains just in time.
+* Admin screens use a full-width layout with a plugin header.
+
+= 0.99.39 =
+* Images are now localised through the attachment itself, so translated artwork appears regardless of theme markup.
+* Switcher links always point at the counterpart URL of the current page, in every menu and widget.
+* Image picker in the front-end editor no longer renders behind the translation panel.
+* Provider disclosure documented in the External services section.
+
+= 0.93.1 =
+* Documentation: standards-compliant plugin header and readme, external services disclosure.
+
+= 0.93.0 =
+* SEO settings tab redesigned as feature cards with a step-by-step guide.
+
+= 0.92.0 =
+* 58 languages available, each with a bundled SVG flag.
+
+= 0.91.0 =
+* Added Balkan, Baltic, Caucasus, Central Asian and South-East Asian languages.
+
+= 0.90.0 =
+* Image ALT panel: readable labels and higher contrast.
+
+= 0.89.0 =
+* Translations are never overwritten by a later scan or language-pack import.
+* Default language rows are rejected and can be purged from Tools.
+
+= 0.9.0 =
+* Initial release: routing, dictionary, content filters, Elementor walker, gettext takeover, front-end visual editor, admin manager, CSV tools, hreflang.
+
+== Upgrade Notice ==
+
+= 0.93.1 =
+Documentation and compliance update; no behaviour changes.
