@@ -95,7 +95,7 @@ includes/class-mt-elementor.php   Elementor 数据翻译过滤链
 includes/class-mt-rest.php        REST API 端点
 assets/css、assets/js、assets/flags   后台、编辑器、切换器与 SVG 国旗
 languages/                        zh_CN 的 .po/.mo
-HOOKS.md                          对外暴露的扩展钩子
+docs/HOOKS.md                     对外暴露的扩展钩子（仅仓库）
 ```
 
 译文通过渲染输出过滤器和 gettext 过滤器生效，磁盘上没有任何文件被改写；SEO 标签（`hreflang`、`lang`、canonical）按当前语言输出，因此能与主流 SEO 插件共存。

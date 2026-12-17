@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.182
+Stable tag: 0.99.188
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,10 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.188 =
+* RTL fix: on right-to-left languages (Arabic, Hebrew, Persian, Urdu) WordPress now loads the theme and core `-rtl.css` assets and adds the `rtl` body class, so theme modules no longer sit on the wrong side.
+
 
 = 0.99.100 =
 * Machine translation reloads the list when a batch finishes.

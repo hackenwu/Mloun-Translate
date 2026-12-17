@@ -95,7 +95,7 @@ includes/class-mt-elementor.php   Elementor data translation filter chain
 includes/class-mt-rest.php        REST API endpoints
 assets/css, assets/js, assets/flags   admin, editor, switcher and SVG flags
 languages/                        .po/.mo for zh_CN
-HOOKS.md                          extension hooks exposed for add-ons
+docs/HOOKS.md                     extension hooks exposed for add-ons (repo only)
 ```
 
 Strings are translated through a filter on the rendered output and a gettext filter for theme/plugin strings, so nothing is patched on disk. SEO tags (`hreflang`, `lang`, canonical) are emitted from the active language, which is why the plugin plays nicely with the major SEO plugins.

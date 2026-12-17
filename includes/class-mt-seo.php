@@ -38,6 +38,11 @@ class MLOUNTR_SEO {
 	 * Register hooks.
 	 */
 	public static function init() {
+		// $wp_locale is not available at plugins_loaded and may not exist yet at
+		// setup_theme, so try again once the query is parsed and before styles print.
+		add_action( 'setup_theme', array( __CLASS__, 'force_rtl' ), 0 );
+		add_action( 'wp', array( __CLASS__, 'force_rtl' ), 0 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'force_rtl' ), 0 );
 		add_filter( 'language_attributes', array( __CLASS__, 'language_attributes' ) );
 		add_action( 'wp_head', array( __CLASS__, 'hreflang' ), 3 );
 		add_filter( 'determine_locale', array( __CLASS__, 'determine_locale' ) );
@@ -397,6 +402,43 @@ class MLOUNTR_SEO {
 	public static function bcp47( $code ) {
 		$info = MLOUNTR_Languages::info( $code );
 		return str_replace( '_', '-', $info['locale'] );
+	}
+
+	/**
+	 * Make WordPress treat an RTL language as RTL for the whole request.
+	 *
+	 * Core and themes choose their `-rtl.css` assets and the `rtl` body class
+	 * from is_rtl(), which reads the site locale. The site locale stays the
+	 * default language here, so on an Arabic page only our dir="rtl" was on
+	 * <html> and every physically positioned theme module stayed LTR: menus,
+	 * arrows, badges and dropdowns sat on the wrong side.
+	 *
+	 * Flip the locale's text direction for this request instead of switching
+	 * every string to the RTL locale.
+	 *
+	 * @return void
+	 */
+	public static function force_rtl() {
+		if ( is_admin() ) {
+			return;
+		}
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			return;
+		}
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return;
+		}
+		if ( ! mlountr_is_translating() ) {
+			return;
+		}
+		$info = MLOUNTR_Languages::info( MLOUNTR_Router::current() );
+		if ( empty( $info['dir'] ) || 'rtl' !== $info['dir'] ) {
+			return;
+		}
+		global $wp_locale;
+		if ( $wp_locale instanceof WP_Locale ) {
+			$wp_locale->text_direction = 'rtl';
+		}
 	}
 
 	/**
