@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.192
+Stable tag: 0.99.193
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,7 +107,7 @@ Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
 
-= 0.99.192 =
+= 0.99.193 =
 * readme: documented the Developer options page in the FAQ and restored the per-version changelog entries below.
 
 = 0.99.191 =

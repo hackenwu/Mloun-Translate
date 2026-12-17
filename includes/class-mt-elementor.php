@@ -361,6 +361,15 @@ class MLOUNTR_Elementor {
 		if ( in_array( $lower, self::$enums, true ) ) {
 			return false;
 		}
+		// Icon class strings are markup, not copy: "far fa-envelope", "fas fa-phone",
+		// "eicon-mail". Translating them turns the icon into an unknown class and the
+		// icon-list / icon-box on the page loses its glyph.
+		if ( preg_match( '/^(fa[srlb]?|fab|far|fas|fal|fad)\s+fa-/i', $value ) ) {
+			return false;
+		}
+		if ( preg_match( '/^(eicon|wd-icon|icomoon|fontawesome)[-\w]/i', $value ) ) {
+			return false;
+		}
 		// class lists and slugs: no spaces, lowercase, no sentence punctuation.
 		if ( ! preg_match( '/\s/u', $value ) && preg_match( '/^[a-z0-9_-]+$/', $value ) ) {
 			return false;
