@@ -30,6 +30,7 @@ class MLOUNTR_Admin {
 		add_action( 'admin_post_mlountr_dict', array( __CLASS__, 'dict_tool' ) );
 		add_action( 'admin_post_mlountr_po', array( __CLASS__, 'export_po' ) );
 		add_action( 'admin_post_mlountr_delete_lang', array( __CLASS__, 'delete_lang' ) );
+		add_action( 'admin_post_mlountr_dev_save', array( __CLASS__, 'save_developer' ) );
 		add_action( 'wp_ajax_mlountr_test_provider', array( __CLASS__, 'ajax_test_provider' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( MLOUNTR_FILE ), array( __CLASS__, 'action_links' ) );
 	}
@@ -85,6 +86,15 @@ class MLOUNTR_Admin {
 			'mloun-translate-settings',
 			array( __CLASS__, 'page_settings' )
 		);
+		// Not linked from the menu: reached by clicking the version number in the header.
+		add_submenu_page(
+			'mloun-translate',
+			__( 'Developer options', 'mloun-translate' ),
+			'',
+			'manage_options',
+			'mloun-translate-developer',
+			array( __CLASS__, 'page_developer' )
+		);
 	}
 
 	/**
@@ -99,6 +109,21 @@ class MLOUNTR_Admin {
 		}
 		wp_enqueue_media();   // media picker for custom flag images
 		wp_enqueue_style( 'mt-admin', MLOUNTR_URL . 'assets/css/admin.css', array(), MLOUNTR_VERSION );
+		// Developer options hide two settings rows with CSS only. Nothing is disabled,
+		// every value keeps working and can still be changed through the REST API.
+		$mt_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'mloun-translate-settings' === $mt_page ) {
+			$mt_css = '';
+			if ( 'yes' === get_option( 'mlountr_dev_hide_languages', 'no' ) ) {
+				$mt_css .= '.mt-row-languages{display:none!important}';
+			}
+			if ( 'yes' === get_option( 'mlountr_dev_hide_daily_limit', 'no' ) ) {
+				$mt_css .= '.mt-row-daily-limit{display:none!important}';
+			}
+			if ( '' !== $mt_css ) {
+				wp_add_inline_style( 'mt-admin', $mt_css );
+			}
+		}
 		wp_enqueue_script( 'mlountr-admin', MLOUNTR_URL . 'assets/js/admin.js', array( 'wp-api-fetch' ), MLOUNTR_VERSION, true );
 		wp_localize_script(
 			'mlountr-admin',
@@ -199,7 +224,7 @@ class MLOUNTR_Admin {
 				<?php endif; ?>
 				<?php esc_html_e( 'Mloun Translate', 'mloun-translate' ); ?>
 			</span>
-			<span class="mlountr-head-ver">v<?php echo esc_html( MLOUNTR_VERSION ); ?></span>
+			<span class="mlountr-head-ver"><a href="<?php echo esc_url( admin_url( 'admin.php?page=mloun-translate-developer' ) ); ?>" title="<?php echo esc_attr__( 'Developer options', 'mloun-translate' ); ?>">v<?php echo esc_html( MLOUNTR_VERSION ); ?></a></span>
 		</div>
 		<div class="mlountr-body">
 		<?php
@@ -915,7 +940,7 @@ class MLOUNTR_Admin {
 									<p class="description"><?php esc_html_e( 'With the pencil, clicking a link or image keeps working normally; the pencil only appears while editing.', 'mloun-translate' ); ?></p>
 								</td>
 							</tr>
-							<tr>
+							<tr class="mt-row-languages">
 								<th scope="row"><?php esc_html_e( 'Enabled languages', 'mloun-translate' ); ?></th>
 								<td>
 									<div class="mt-lang-grid" data-mt-max="<?php echo esc_attr( MLOUNTR_Languages::max_langs() ); ?>" data-mt-default="<?php echo esc_attr( $s['default_lang'] ); ?>">
@@ -1303,7 +1328,7 @@ class MLOUNTR_Admin {
 									<?php mlountr_collect_js( ob_get_clean() ); ?>
 								</td>
 							</tr>
-							<tr>
+							<tr class="mt-row-daily-limit">
 								<th scope="row"><?php esc_html_e( 'Daily character limit', 'mloun-translate' ); ?></th>
 								<td>
 									<input type="number" class="small-text" name="daily_char_limit" min="0" step="1000"
@@ -2027,4 +2052,68 @@ class MLOUNTR_Admin {
 		wp_safe_redirect( add_query_arg( 'mlountr_msg', 'deleted', admin_url( 'admin.php?page=mloun-translate-settings' ) ) );
 		exit;
 	}
+
+	/**
+	 * Developer options — reached by clicking the version number in the header.
+	 *
+	 * Both switches hide one row of the Settings screen with CSS. They never
+	 * disable anything: the hidden values stay in the options and keep working.
+	 *
+	 * @return void
+	 */
+	public static function page_developer() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$hide_langs = 'yes' === get_option( 'mlountr_dev_hide_languages', 'no' );
+		$hide_daily = 'yes' === get_option( 'mlountr_dev_hide_daily_limit', 'no' );
+		?>
+		<div class="wrap mt-wrap">
+			<?php self::head(); ?>
+			<h1><?php esc_html_e( 'Developer options', 'mloun-translate' ); ?></h1>
+			<p class="description" style="max-width:760px">
+				<?php esc_html_e( 'These switches only hide a row on the Settings screen with CSS. Nothing is disabled, the stored values keep working, and both rows stay available through the REST API and filters.', 'mloun-translate' ); ?>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:18px">
+				<input type="hidden" name="action" value="mlountr_dev_save" />
+				<?php wp_nonce_field( 'mlountr_dev_save', 'mlountr_dev_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Settings screen', 'mloun-translate' ); ?></th>
+						<td>
+							<label style="display:block;margin-bottom:8px">
+								<input type="checkbox" name="hide_languages" value="yes" <?php checked( $hide_langs ); ?> />
+								<?php esc_html_e( 'Hide “Enabled languages”', 'mloun-translate' ); ?>
+							</label>
+							<label style="display:block">
+								<input type="checkbox" name="hide_daily_limit" value="yes" <?php checked( $hide_daily ); ?> />
+								<?php esc_html_e( 'Hide “Daily character limit”', 'mloun-translate' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Both rows are shown by default. Hide them only when the site owner should not change them.', 'mloun-translate' ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Save developer options', 'mloun-translate' ) ); ?>
+			</form>
+		</div>
+		<?php
+		self::close_body();
+	}
+
+	/**
+	 * Save the developer options.
+	 *
+	 * @return void
+	 */
+	public static function save_developer() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do that.', 'mloun-translate' ) );
+		}
+		check_admin_referer( 'mlountr_dev_save', 'mlountr_dev_nonce' );
+		update_option( 'mlountr_dev_hide_languages', isset( $_POST['hide_languages'] ) ? 'yes' : 'no' );
+		update_option( 'mlountr_dev_hide_daily_limit', isset( $_POST['hide_daily_limit'] ) ? 'yes' : 'no' );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'mloun-translate-developer', 'saved' => '1' ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 }
