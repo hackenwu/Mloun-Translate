@@ -1230,6 +1230,7 @@ class MLOUNTR_Admin {
 					<?php elseif ( 'provider' === $tab ) : ?>
 
 						<h2><?php esc_html_e( 'Machine translation', 'mloun-translate' ); ?></h2>
+						<p class="description"><?php esc_html_e( 'Stored keys are never sent back to the browser. Leave a key field empty to keep the saved key; tick “Remove saved key” to delete it.', 'mloun-translate' ); ?></p>
 						<table class="form-table" role="presentation">
 							<tr>
 								<th scope="row"><?php esc_html_e( 'Provider', 'mloun-translate' ); ?></th>
@@ -1248,7 +1249,11 @@ class MLOUNTR_Admin {
 							<tr data-for="google">
 								<th scope="row"><?php esc_html_e( 'Google API key', 'mloun-translate' ); ?></th>
 								<td>
-									<input type="password" class="regular-text" name="google_key" value="<?php echo esc_attr( $s['google_key'] ); ?>" autocomplete="new-password" />
+									<?php $mt_has = '' !== trim( (string) $s['google_key'] ); ?>
+									<input type="password" class="regular-text" name="google_key" value="" placeholder="<?php echo esc_attr( $mt_has ? self::mask_key( $s['google_key'] ) : __( 'Paste the API key', 'mloun-translate' ) ); ?>" autocomplete="new-password" />
+									<?php if ( $mt_has ) : ?>
+										<label style="margin-left:10px"><input type="checkbox" name="google_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'mloun-translate' ); ?></label>
+									<?php endif; ?>
 									<p class="description"><?php esc_html_e( 'Google Cloud Console → APIs & Services → Credentials; enable the Cloud Translation API. If the test reports “referer … blocked”, set the key\'s Application restrictions to None or IP addresses (enter the server IP).', 'mloun-translate' ); ?></p>
 									<p class="description"><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Create a Google Cloud API key', 'mloun-translate' ); ?> →</a></p>
 								</td>
@@ -1256,7 +1261,11 @@ class MLOUNTR_Admin {
 							<tr data-for="deepseek">
 								<th scope="row"><?php esc_html_e( 'DeepSeek API key', 'mloun-translate' ); ?></th>
 								<td>
-									<input type="password" class="regular-text" name="deepseek_key" value="<?php echo esc_attr( $s['deepseek_key'] ); ?>" autocomplete="new-password" />
+									<?php $mt_has = '' !== trim( (string) $s['deepseek_key'] ); ?>
+									<input type="password" class="regular-text" name="deepseek_key" value="" placeholder="<?php echo esc_attr( $mt_has ? self::mask_key( $s['deepseek_key'] ) : __( 'Paste the API key', 'mloun-translate' ) ); ?>" autocomplete="new-password" />
+									<?php if ( $mt_has ) : ?>
+										<label style="margin-left:10px"><input type="checkbox" name="deepseek_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'mloun-translate' ); ?></label>
+									<?php endif; ?>
 									<p class="description"><?php esc_html_e( 'platform.deepseek.com → API keys. Reachable from mainland China and better on long sentences.', 'mloun-translate' ); ?></p>
 									<p class="description"><a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Create a DeepSeek API key', 'mloun-translate' ); ?> →</a></p>
 								</td>
@@ -1270,7 +1279,11 @@ class MLOUNTR_Admin {
 							<tr data-for="deepl">
 								<th scope="row"><?php esc_html_e( 'DeepL API key', 'mloun-translate' ); ?></th>
 								<td>
-									<input type="password" class="regular-text" name="deepl_key" value="<?php echo esc_attr( $s['deepl_key'] ); ?>" autocomplete="new-password" />
+									<?php $mt_has = '' !== trim( (string) $s['deepl_key'] ); ?>
+									<input type="password" class="regular-text" name="deepl_key" value="" placeholder="<?php echo esc_attr( $mt_has ? self::mask_key( $s['deepl_key'] ) : __( 'Paste the API key', 'mloun-translate' ) ); ?>" autocomplete="new-password" />
+									<?php if ( $mt_has ) : ?>
+										<label style="margin-left:10px"><input type="checkbox" name="deepl_key_clear" value="1" /> <?php esc_html_e( 'Remove saved key', 'mloun-translate' ); ?></label>
+									<?php endif; ?>
 									<p class="description"><?php esc_html_e( 'Free keys start with fx: and are detected automatically.', 'mloun-translate' ); ?></p>
 									<p class="description"><a href="https://www.deepl.com/pro-api" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a DeepL API key', 'mloun-translate' ); ?> →</a></p>
 								</td>
@@ -1932,14 +1945,21 @@ class MLOUNTR_Admin {
 		} elseif ( 'provider' === $tab ) {
 			$mt_chosen_provider = isset( $post['auto_provider'] ) ? sanitize_key( $post['auto_provider'] ) : '';
 			$data = array(
-				'auto_provider'  => $mt_chosen_provider,
-				'deepl_key'      => isset( $post['deepl_key'] ) ? trim( sanitize_text_field( $post['deepl_key'] ) ) : '',
-				'google_key'     => isset( $post['google_key'] ) ? trim( sanitize_text_field( $post['google_key'] ) ) : '',
-				'deepseek_key'   => isset( $post['deepseek_key'] ) ? trim( sanitize_text_field( $post['deepseek_key'] ) ) : '',
-				'deepseek_model' => isset( $post['deepseek_model'] ) ? trim( sanitize_text_field( $post['deepseek_model'] ) ) : 'deepseek-chat',
+				'auto_provider'    => $mt_chosen_provider,
+				'deepseek_model'   => isset( $post['deepseek_model'] ) ? trim( sanitize_text_field( $post['deepseek_model'] ) ) : 'deepseek-chat',
 				'daily_char_limit' => isset( $post['daily_char_limit'] ) ? max( 0, (int) $post['daily_char_limit'] ) : 200000,
 				'auto_on_visit'    => empty( $post['auto_on_visit'] ) ? 0 : 1,
 			);
+			// Keys are write-only: an empty field keeps the stored key, "Remove saved key" clears it.
+			foreach ( array( 'deepl_key', 'google_key', 'deepseek_key' ) as $mt_key_field ) {
+				$mt_key_value = isset( $post[ $mt_key_field ] ) ? trim( sanitize_text_field( $post[ $mt_key_field ] ) ) : '';
+				if ( ! empty( $post[ $mt_key_field . '_clear' ] ) ) {
+					$mt_key_value = '';
+				} elseif ( '' === $mt_key_value && isset( $current[ $mt_key_field ] ) ) {
+					$mt_key_value = (string) $current[ $mt_key_field ];
+				}
+				$data[ $mt_key_field ] = $mt_key_value;
+			}
 		}
 
 		// Custom flag images live on the General tab but apply to every switcher.
@@ -2051,6 +2071,24 @@ class MLOUNTR_Admin {
 		}
 		wp_safe_redirect( add_query_arg( 'mlountr_msg', 'deleted', admin_url( 'admin.php?page=mloun-translate-settings' ) ) );
 		exit;
+	}
+
+	/**
+	 * Partially mask a stored secret for placeholder display.
+	 *
+	 * @param string $key Stored key.
+	 * @return string
+	 */
+	public static function mask_key( $key ) {
+		$key = (string) $key;
+		$len = strlen( $key );
+		if ( 0 === $len ) {
+			return '';
+		}
+		if ( $len <= 8 ) {
+			return str_repeat( '•', $len );
+		}
+		return substr( $key, 0, 3 ) . str_repeat( '•', 6 ) . substr( $key, -4 );
 	}
 
 	/**
