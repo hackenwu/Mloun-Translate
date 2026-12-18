@@ -348,6 +348,7 @@ class MLOUNTR_Editor {
 				<button type="button" class="mt-btn" id="mt-auto" <?php echo MLOUNTR_Languages::get( 'auto_provider' ) ? '' : 'disabled'; ?>><?php esc_html_e( 'Auto translate page', 'mloun-translate' ); ?></button>
 				<span class="mt-bar-stat" id="mt-stat"></span>
 				<span class="mt-bar-spacer"></span>
+				<button type="button" class="mt-btn" id="mt-seo"><?php esc_html_e( 'SEO', 'mloun-translate' ); ?></button>
 				<a class="mt-btn mt-btn-ghost" href="<?php echo esc_url( admin_url( 'admin.php?page=mloun-translate' ) ); ?>"><?php esc_html_e( 'Manager', 'mloun-translate' ); ?></a>
 				<button type="button" class="mt-btn mt-btn-exit" id="mt-exit"><?php esc_html_e( 'Exit editor', 'mloun-translate' ); ?></button>
 			</div>

@@ -69,6 +69,23 @@ class MLOUNTR_REST {
 
 		register_rest_route(
 			self::NS,
+			'/seo',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( __CLASS__, 'seo_get' ),
+					'permission_callback' => $auth,
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'seo_save' ),
+					'permission_callback' => $auth,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/seo-auto',
 			array(
 				'methods'             => 'POST',
@@ -569,7 +586,7 @@ class MLOUNTR_REST {
 	 *
 	 * @return WP_REST_Response
 	 */
-	public static function debug() {
+	public static function debug( $req = null ) {
 		$out = array(
 			'version'      => MLOUNTR_VERSION,
 			'collect_miss' => (int) MLOUNTR_Languages::get( 'collect_miss' ),
@@ -598,6 +615,29 @@ class MLOUNTR_REST {
 				'groups'  => array_keys( (array) ( MLOUNTR_Cache::manifest( $lang )['groups'] ?? array() ) ),
 				'images'  => count( (array) MLOUNTR_Store::image_map( $lang ) ),
 				'img_src' => array_slice( array_keys( (array) MLOUNTR_Store::image_map( $lang ) ), 0, 4 ),
+			);
+		}
+		if ( $req && '' !== (string) $req->get_param( 'probe' ) ) {
+			$pl  = sanitize_text_field( (string) $req->get_param( 'lang' ) );
+			$pl  = '' === $pl ? 'ar' : $pl;
+			$src = (string) $req->get_param( 'probe' );
+			$nm  = MLOUNTR_Store::normalize( $src );
+			$hs  = MLOUNTR_Store::hash( $nm );
+			$grp = MLOUNTR_Cache::load_group( $pl, 'content' );
+			$man = MLOUNTR_Cache::manifest( $pl );
+			$out['probe'] = array(
+				'lang'             => $pl,
+				'norm'             => $nm,
+				'hash'             => $hs,
+				'skip'             => MLOUNTR_Translator::is_skipped( $nm ) ? 1 : 0,
+				'content_file'     => MLOUNTR_Cache::path( $pl, 'content' ),
+				'content_readable' => is_readable( MLOUNTR_Cache::path( $pl, 'content' ) ) ? 1 : 0,
+				'content_entries'  => is_array( $grp ) ? count( $grp ) : -1,
+				'compiled_hit'     => ( is_array( $grp ) && isset( $grp[ $hs ] ) ) ? (string) $grp[ $hs ] : null,
+				'db'               => MLOUNTR_Store::get( $pl, $nm ),
+				'dir'              => MLOUNTR_Cache::dir(),
+				'dir_exists'       => is_dir( MLOUNTR_Cache::dir() ) ? 1 : 0,
+				'manifest'         => $man,
 			);
 		}
 		return rest_ensure_response( $out );
@@ -1028,6 +1068,134 @@ class MLOUNTR_REST {
 			array(
 				'ok'      => true,
 				'deleted' => MLOUNTR_Store::block_purge( $lang ),
+			)
+		);
+	}
+
+	/**
+	 * GET /seo — per-language SEO title / description for a path.
+	 *
+	 * Open Graph, Twitter cards and JSON-LD are not translated by the free
+	 * plugin; this screen only covers <title> and the meta description.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response
+	 */
+	public static function seo_get( WP_REST_Request $req ) {
+		$path = self::clean_path( (string) $req->get_param( 'path' ) );
+		$path = '/' . ltrim( $path, '/' );
+
+		$items = array();
+		foreach ( MLOUNTR_Languages::codes() as $code ) {
+			$row            = MLOUNTR_SEO::row( $path, $code );
+			$items[ $code ] = array(
+				'title'       => (string) $row['title'],
+				'description' => (string) $row['description'],
+			);
+		}
+
+		$source = MLOUNTR_SEO::source_meta( $path );
+
+		return rest_ensure_response(
+			array(
+				'path'   => $path,
+				'langs'  => array_values( MLOUNTR_Languages::codes() ),
+				'items'  => $items,
+				'source' => array(
+					'title'       => isset( $source['title'] ) ? (string) $source['title'] : '',
+					'description' => isset( $source['description'] ) ? (string) $source['description'] : '',
+				),
+			)
+		);
+	}
+
+	/**
+	 * POST /seo — save per-language SEO title / description.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response
+	 */
+	public static function seo_save( WP_REST_Request $req ) {
+		$path  = self::clean_path( (string) $req->get_param( 'path' ) );
+		$path  = '/' . ltrim( $path, '/' );
+		$items = $req->get_param( 'items' );
+		$items = is_array( $items ) ? $items : array();
+
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$lang = sanitize_text_field( isset( $item['lang'] ) ? (string) $item['lang'] : '' );
+			if ( ! self::valid_lang( $lang ) ) {
+				continue;
+			}
+			$title = sanitize_text_field( isset( $item['title'] ) ? (string) $item['title'] : '' );
+			$desc  = sanitize_textarea_field( isset( $item['description'] ) ? (string) $item['description'] : '' );
+			MLOUNTR_SEO::save( $path, $lang, $title, $desc );
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'    => true,
+				'items' => MLOUNTR_SEO::all( $path ),
+			)
+		);
+	}
+
+	/**
+	 * POST /seo-auto — machine translate the source SEO title / description.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function seo_auto( WP_REST_Request $req ) {
+		$path  = self::clean_path( (string) $req->get_param( 'path' ) );
+		$path  = '/' . ltrim( $path, '/' );
+		$langs = $req->get_param( 'langs' );
+		$langs = is_array( $langs ) ? $langs : array();
+
+		$source = MLOUNTR_SEO::source_meta( $path );
+		$title  = isset( $source['title'] ) ? trim( (string) $source['title'] ) : '';
+		$desc   = isset( $source['description'] ) ? trim( (string) $source['description'] ) : '';
+		$texts  = array();
+		if ( '' !== $title ) {
+			$texts[] = $title;
+		}
+		if ( '' !== $desc ) {
+			$texts[] = $desc;
+		}
+
+		if ( ! $texts ) {
+			return new WP_Error( 'mlountr_seo_empty', __( 'No source title or description found for this page.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+
+		$out = array();
+		foreach ( $langs as $lang ) {
+			$lang = sanitize_text_field( (string) $lang );
+			if ( ! self::valid_lang( $lang ) ) {
+				continue;
+			}
+			$map = self::provider_translate( $texts, $lang );
+			if ( ! $map ) {
+				return new WP_Error(
+					'mlountr_failed',
+					self::$last_error ? self::$last_error : __( 'Translation failed.', 'mloun-translate' ),
+					array( 'status' => 400 )
+				);
+			}
+			$t = ( '' !== $title && isset( $map[ $title ] ) ) ? (string) $map[ $title ] : '';
+			$d = ( '' !== $desc && isset( $map[ $desc ] ) ) ? (string) $map[ $desc ] : '';
+			MLOUNTR_SEO::save( $path, $lang, $t, $d );
+			$out[ $lang ] = array(
+				'title'       => $t,
+				'description' => $d,
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'    => true,
+				'items' => $out,
 			)
 		);
 	}

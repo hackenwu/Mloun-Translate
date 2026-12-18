@@ -3,7 +3,7 @@
  * Plugin Name:       Mloun Translate
  * Plugin URI:        https://wordpress.org/plugins/mloun-translate/
  * Description:       Add extra languages without duplicating content — translations live in a dictionary and render at runtime, with a front-end visual editor.
- * Version:           0.99.193
+ * Version:           0.99.216
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Mloun
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MLOUNTR_DB_VERSION', '4' );
-define( 'MLOUNTR_VERSION', '0.99.193' );
+define( 'MLOUNTR_VERSION', '0.99.216' );
 define( 'MLOUNTR_FILE', __FILE__ );
 define( 'MLOUNTR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLOUNTR_URL', plugin_dir_url( __FILE__ ) );
@@ -66,6 +66,7 @@ require_once MLOUNTR_DIR . 'includes/class-mt-translator.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-auto.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-elementor.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-seo.php';
+require_once MLOUNTR_DIR . 'includes/class-mt-forms.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-editor.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-rest.php';
 // Image ALT text: WordPress renders <img> via wp_get_attachment_image(), which
@@ -221,6 +222,7 @@ function mlountr_bootstrap() {
 	MLOUNTR_Elementor::init();
 	MLOUNTR_Cache::init();
 	MLOUNTR_SEO::init();
+	MLOUNTR_Forms::init();
 	MLOUNTR_Editor::init();
 	MLOUNTR_REST::init();
 	if ( class_exists( 'MLOUNTR_Cache' ) && method_exists( 'MLOUNTR_Cache', 'maybe_migrate' ) ) {

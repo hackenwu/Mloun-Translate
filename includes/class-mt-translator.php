@@ -186,8 +186,10 @@ class MLOUNTR_Translator {
 		add_filter( 'single_post_title', array( __CLASS__, 'filter_string_title' ), 99, 1 );
 		add_filter( 'the_content', array( __CLASS__, 'filter_content' ), 99 );
 		add_filter( 'the_excerpt', array( __CLASS__, 'filter_content' ), 99 );
+		add_filter( 'get_the_excerpt', array( __CLASS__, 'filter_excerpt' ), 99, 2 );
 		add_filter( 'widget_text_content', array( __CLASS__, 'filter_content' ), 99 );
 		add_filter( 'render_block', array( __CLASS__, 'filter_block' ), 10, 2 );
+		add_filter( 'the_posts', array( __CLASS__, 'prime_excerpts' ), 99, 2 );
 		add_filter( 'get_term', array( __CLASS__, 'filter_term' ), 99, 3 );
 		add_filter( 'wp_nav_menu_objects', array( __CLASS__, 'filter_menu' ), 99, 2 );
 		add_filter( 'document_title_parts', array( __CLASS__, 'filter_document_title' ), 99 );
@@ -399,6 +401,10 @@ class MLOUNTR_Translator {
 		}
 		$rows = MLOUNTR_Cache::load_group( MLOUNTR_Router::current(), $group );
 		if ( ! is_array( $rows ) || ! $rows ) {
+			// The compiled file is missing (uploads cleaned, directory not
+			// writable …). Forget the group so dict() falls back to the DB
+			// instead of serving an empty dictionary.
+			unset( self::$groups[ $group ] );
 			return;
 		}
 		// PRO may drop entries (e.g. translations awaiting review) per batch.
@@ -772,9 +778,12 @@ class MLOUNTR_Translator {
 		}
 		$html = self::translate_nodes( $html, $context );
 
-		// Image ALT / aria-label live in attributes, so the node pass never sees them.
+		// Image ALT, aria-label, placeholder and title live in attributes, so the
+		// node pass never sees them. Form fields (Fluent Forms, CF7, Elementor
+		// forms...) keep their visible label in placeholder=, so this pass is what
+		// makes a form translatable at all.
 		$html = preg_replace_callback(
-			'/\s(alt|aria-label)=(["])(.*?)/is',
+			'/\s(alt|aria-label|placeholder|title)=(["\'])(.*?)\2/is',
 			function ( $m ) {
 				$raw = trim( html_entity_decode( $m[3], ENT_QUOTES, 'UTF-8' ) );
 				if ( '' === $raw ) {
@@ -790,6 +799,29 @@ class MLOUNTR_Translator {
 					return $m[0];
 				}
 				return $m[0];
+			},
+			$html
+		);
+
+		// <input type="submit" value="Send"> keeps its label in value=.
+		$html = preg_replace_callback(
+			'/<input\b[^>]*\btype=(["\'])(?:submit|button|reset)\1[^>]*>/i',
+			function ( $m ) {
+				return preg_replace_callback(
+					'/\svalue=(["\'])(.*?)\1/i',
+					function ( $v ) {
+						$raw = trim( html_entity_decode( $v[2], ENT_QUOTES, 'UTF-8' ) );
+						if ( '' === $raw ) {
+							return $v[0];
+						}
+						$tr = self::translate( $raw );
+						if ( $tr !== $raw && '' !== $tr ) {
+							return ' value=' . $v[1] . esc_attr( $tr ) . $v[1];
+						}
+						return $v[0];
+					},
+					$m[0]
+				);
 			},
 			$html
 		);
@@ -1437,6 +1469,16 @@ class MLOUNTR_Translator {
 	}
 
 	/**
+	 * Public probe helper: would this source be skipped by the renderer?
+	 *
+	 * @param string $text Source text.
+	 * @return bool
+	 */
+	public static function is_skipped( $text ) {
+		return self::skip( MLOUNTR_Store::normalize( (string) $text ) );
+	}
+
+	/**
 	 * the_title.
 	 *
 	 * @param string $title   Title.
@@ -1478,6 +1520,69 @@ class MLOUNTR_Translator {
 		// wrapper does not match the source. Passing the whole document through
 		// wp_kses_post() here would strip page-builder markup.
 		return self::translate_html( $content, 'content' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+
+	/**
+	 * Give loop posts a translated excerpt so the editor can offer a pencil on
+	 * theme-generated summaries (Woodmart builds them straight from post_content).
+	 *
+	 * @param array    $posts Posts.
+	 * @param WP_Query $query Query.
+	 * @return array
+	 */
+	public static function prime_excerpts( $posts, $query = null ) {
+		if ( ! self::active() || ! is_array( $posts ) || ! MLOUNTR_Router::is_editor() ) {
+			return $posts;
+		}
+		if ( ! function_exists( 'woodmart_excerpt_from_content' ) ) {
+			return $posts;
+		}
+		$len = function_exists( 'woodmart_get_opt' ) ? (int) woodmart_get_opt( 'blog_excerpt_length' ) : 130;
+		if ( $len <= 0 ) {
+			$len = 130;
+		}
+		foreach ( (array) $posts as $mt_post ) {
+			if ( ! $mt_post instanceof WP_Post || 'post' !== $mt_post->post_type ) {
+				continue;
+			}
+			if ( '' !== trim( (string) $mt_post->post_excerpt ) ) {
+				continue;
+			}
+			$src = woodmart_excerpt_from_content( (string) $mt_post->post_content, $len );
+			if ( '' === $src ) {
+				continue;
+			}
+			$tr = self::translate( $src, 'content' );
+			// Always take over the excerpt: even an untranslated one then goes
+			// through get_the_excerpt(), which registers it for the editor.
+			$mt_post->post_excerpt = ( $tr !== $src && '' !== $tr ) ? $tr : $src;
+		}
+		return $posts;
+	}
+
+	/**
+	 * get_the_excerpt() filter.
+	 *
+	 * A manual excerpt lives in post_excerpt and never passes through the
+	 * content filters, so themes that call get_the_excerpt() (Woodmart's
+	 * .wd-post-excerpt block, post grids …) printed it in the source language.
+	 * Auto excerpts are trimmed by WordPress from the already translated
+	 * content, so only manual excerpts are handled here.
+	 *
+	 * @param string  $excerpt Excerpt.
+	 * @param WP_Post $post    Post.
+	 * @return string
+	 */
+	public static function filter_excerpt( $excerpt, $post = null ) {
+		if ( ! self::active() || ! is_string( $excerpt ) || '' === trim( $excerpt ) ) {
+			return $excerpt;
+		}
+		$post = get_post( $post );
+		if ( ! $post || '' === trim( (string) $post->post_excerpt ) ) {
+			return $excerpt;
+		}
+		return self::translate_html( $excerpt, 'content' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
@@ -1641,6 +1746,11 @@ class MLOUNTR_Translator {
 		if ( self::$suppress ) {
 			return null;
 		}
+		// The editor UI belongs to the editing user: keep our own interface in
+		// the profile language instead of translating it into the page language.
+		if ( 'mloun-translate' === (string) $domain ) {
+			return null;
+		}
 		if ( ! is_string( $text ) || strlen( $text ) < 2 || strlen( $text ) > 400 ) {
 			return null;
 		}
@@ -1764,16 +1874,49 @@ class MLOUNTR_Translator {
 			return $html;
 		}
 
-		$parts = preg_split(
-			'/(<!--MTADS-->.*?<!--MTADE-->|<!--MTEDS-->.*?<!--MTEDE-->|<!--MTSWS-->.*?<!--MTSWE-->)/s',
-			$html,
-			-1,
-			PREG_SPLIT_DELIM_CAPTURE
+		// Split around regions that must stay verbatim (admin bar, editor UI,
+		// switchers). Done with strpos instead of a regex: on very large pages
+		// (the editor adds a multi-megabyte data payload) a regex with lazy
+		// quantifiers hits the PCRE backtrack limit and preg_split() returns
+		// false, which used to silently skip the whole document.
+		$mt_markers = array(
+			'<!--MTADS-->' => '<!--MTADE-->',
+			'<!--MTEDS-->' => '<!--MTEDE-->',
+			'<!--MTSWS-->' => '<!--MTSWE-->',
 		);
+		$parts      = array();
+		$mt_pos     = 0;
+		$mt_len     = strlen( $html );
+		while ( $mt_pos < $mt_len ) {
+			$mt_open  = false;
+			$mt_close = '';
+			foreach ( $mt_markers as $mt_o => $mt_c ) {
+				$mt_f = strpos( $html, $mt_o, $mt_pos );
+				if ( false !== $mt_f && ( false === $mt_open || $mt_f < $mt_open ) ) {
+					$mt_open  = $mt_f;
+					$mt_close = $mt_c;
+				}
+			}
+			if ( false === $mt_open ) {
+				$parts[] = substr( $html, $mt_pos );
+				break;
+			}
+			$mt_end = strpos( $html, $mt_close, $mt_open );
+			if ( false === $mt_end ) {
+				// Unclosed marker: keep the rest as normal content.
+				$parts[] = substr( $html, $mt_pos );
+				break;
+			}
+			$mt_end += strlen( $mt_close );
+			if ( $mt_open > $mt_pos ) {
+				$parts[] = substr( $html, $mt_pos, $mt_open - $mt_pos );
+			}
+			$parts[] = substr( $html, $mt_open, $mt_end - $mt_open );
+			$mt_pos  = $mt_end;
+		}
 		if ( ! is_array( $parts ) ) {
 			return $html;
 		}
-
 		foreach ( $parts as $i => $part ) {
 			if ( 0 === strpos( $part, '<!--MTADS-->' ) || 0 === strpos( $part, '<!--MTEDS-->' ) || 0 === strpos( $part, '<!--MTSWS-->' ) ) {
 				$parts[ $i ] = preg_replace( '/<!--(MTAD|MTED|MTSW)[SE]-->/', '', $part );
@@ -1866,7 +2009,79 @@ class MLOUNTR_Translator {
 
 		$out = self::prefix_links( $out );
 		$out = self::fix_switcher_hrefs( $out );
+		$out = self::revert_schema_json( $out );
 		return $out;
+	}
+
+	/**
+	 * Put structured data (JSON-LD) back into the source language.
+	 *
+	 * Schema translation belongs to PRO. Schema strings can still arrive
+	 * translated because the values they read (site name, FAQ copies) are
+	 * translated for the page itself, so without this pass the free plugin
+	 * would look like it translates JSON-LD too.
+	 *
+	 * @param string $html Document.
+	 * @return string
+	 */
+	public static function revert_schema_json( $html ) {
+		if ( ! is_string( $html ) || false === stripos( $html, 'application/ld+json' ) ) {
+			return $html;
+		}
+		if ( defined( 'MTP_VERSION' ) && class_exists( 'MTP_License' ) && method_exists( 'MTP_License', 'is_active' ) && MTP_License::is_active() ) {
+			return $html;
+		}
+		$lang = MLOUNTR_Router::current();
+		if ( '' === $lang || MLOUNTR_Languages::is_default( $lang ) ) {
+			return $html;
+		}
+		$skip = array( '@context', '@type', '@id', 'url', 'image', 'logo', 'contentUrl', 'embedUrl', 'sameAs', 'datePublished', 'dateModified' );
+		return preg_replace_callback(
+			'#(<script[^>]*type=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)#is',
+			function ( $m ) use ( $skip ) {
+				$data = json_decode( trim( $m[2] ), true );
+				if ( ! is_array( $data ) ) {
+					return $m[0];
+				}
+				$changed = false;
+				$walk    = function ( $node ) use ( &$walk, $skip, &$changed ) {
+					foreach ( $node as $key => $value ) {
+						if ( is_array( $value ) ) {
+							$node[ $key ] = $walk( $value );
+							continue;
+						}
+						if ( ! is_string( $value ) || '' === trim( $value ) || in_array( (string) $key, $skip, true ) ) {
+							continue;
+						}
+						$src = self::source_text( $value );
+						if ( $src !== $value ) {
+							$node[ $key ] = $src;
+							$changed      = true;
+						}
+					}
+					return $node;
+				};
+				$back = $walk( $data );
+				$json = wp_json_encode( $back, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				return ( $changed && is_string( $json ) && '' !== $json ) ? $m[1] . $json . $m[3] : $m[0];
+			},
+			$html
+		);
+	}
+
+	/**
+	 * Map a translated string back to its stored source.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function source_text( $text ) {
+		$norm = MLOUNTR_Store::normalize( (string) $text );
+		if ( '' === $norm ) {
+			return $text;
+		}
+		$map = MLOUNTR_Store::reverse_map( MLOUNTR_Router::current() );
+		return isset( $map[ $norm ] ) ? (string) $map[ $norm ] : $text;
 	}
 
 	/**

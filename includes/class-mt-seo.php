@@ -35,6 +35,13 @@ class MLOUNTR_SEO {
 	private static $rows = array();
 
 	/**
+	 * Memo for the source / translated SEO title and description.
+	 *
+	 * @var array|null
+	 */
+	private static $social = null;
+
+	/**
 	 * Register hooks.
 	 */
 	public static function init() {
@@ -55,6 +62,19 @@ class MLOUNTR_SEO {
 		}
 		foreach ( array( 'seopress_titles_desc', 'rank_math/frontend/description', 'wpseo_metadesc', 'aioseo_description', 'the_seo_framework_custom_field_description', 'the_seo_framework_generated_description' ) as $hook ) {
 			add_filter( $hook, array( __CLASS__, 'filter_desc' ), 20 );
+		}
+
+		// Free version does not translate social metadata. SEOPress builds
+		// og:title / og:description / twitter:* from the same SEO title and
+		// description we translate for <title> and the meta description, so
+		// without this pass the translated wording would leak into the social
+		// tags too. Put the source wording back at priority 5, before any
+		// add-on can decide to translate it again.
+		foreach ( array( 'seopress_social_og_title', 'seopress_social_twitter_card_title' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'social_title' ), 5 );
+		}
+		foreach ( array( 'seopress_social_og_desc', 'seopress_social_twitter_card_desc' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'social_desc' ), 5 );
 		}
 
 	}
@@ -86,7 +106,6 @@ class MLOUNTR_SEO {
 			lang varchar(20) NOT NULL,
 			title text NULL,
 			description text NULL,
-			og_image varchar(500) NULL,
 			updated_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
 			UNIQUE KEY path_lang (path(150),lang),
@@ -145,14 +164,13 @@ class MLOUNTR_SEO {
 		global $wpdb;
 		$table = self::table();
 		$row   = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "SELECT title, description, og_image FROM {$table} WHERE path = %s AND lang = %s LIMIT 1", $path, $lang ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( "SELECT title, description FROM {$table} WHERE path = %s AND lang = %s LIMIT 1", $path, $lang ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 
 		$out = array(
 			'title'       => $row && isset( $row['title'] ) ? (string) $row['title'] : '',
 			'description' => $row && isset( $row['description'] ) ? (string) $row['description'] : '',
-			'og_image'    => $row && isset( $row['og_image'] ) ? (string) $row['og_image'] : '',
 		);
 
 		self::$rows[ $key ] = $out;
@@ -177,10 +195,9 @@ class MLOUNTR_SEO {
 	 * @param string $lang  Language.
 	 * @param string $title Title.
 	 * @param string $desc  Description.
-	 * @param string $image OG image.
 	 * @return bool
 	 */
-	public static function save( $path, $lang, $title, $desc, $image = '' ) {
+	public static function save( $path, $lang, $title, $desc ) {
 		global $wpdb;
 		$table = self::table();
 
@@ -193,7 +210,6 @@ class MLOUNTR_SEO {
 			'lang'        => $lang,
 			'title'       => $title,
 			'description' => $desc,
-			'og_image'    => $image,
 			'updated_at'  => current_time( 'mysql' ),
 		);
 
@@ -243,7 +259,7 @@ class MLOUNTR_SEO {
 			return $title;
 		}
 		$row = self::current_row();
-		return '' !== $row['title'] ? $row['title'] : $title;
+		return self::expand_output( '' !== $row['title'] ? $row['title'] : $title );
 	}
 
 	/**
@@ -258,14 +274,138 @@ class MLOUNTR_SEO {
 		}
 		$row = self::current_row();
 		if ( '' !== $row['title'] ) {
-			return array( 'title' => $row['title'] );
+			return array( 'title' => self::expand_output( $row['title'] ) );
 		}
 		foreach ( $parts as $key => $value ) {
 			if ( is_string( $value ) && '' !== $value ) {
-				$parts[ $key ] = mlountr_t( $value, 'seo:title' );
+				$parts[ $key ] = self::expand_output( mlountr_t( $value, 'seo:title' ) );
 			}
 		}
 		return $parts;
+	}
+
+	/**
+	 * Social title filter: restore the source title.
+	 *
+	 * @param string $value Meta tag HTML or bare value.
+	 * @return string
+	 */
+	public static function social_title( $value ) {
+		return self::social_source( $value, 'title' );
+	}
+
+	/**
+	 * Social description filter: restore the source description.
+	 *
+	 * @param string $value Meta tag HTML or bare value.
+	 * @return string
+	 */
+	public static function social_desc( $value ) {
+		return self::social_source( $value, 'description' );
+	}
+
+	/**
+	 * Put the source wording back into a SEOPress social tag.
+	 *
+	 * @param string $value Meta tag HTML or bare value.
+	 * @param string $key   title|description.
+	 * @return string
+	 */
+	private static function social_source( $value, $key ) {
+		if ( self::$raw || ! is_string( $value ) || '' === trim( $value ) || ! mlountr_is_translating() ) {
+			return $value;
+		}
+		if ( MLOUNTR_Languages::is_default( MLOUNTR_Router::current() ) ) {
+			return $value;
+		}
+		$source = self::social_values();
+		if ( empty( $source[ $key ] ) ) {
+			return $value;
+		}
+		if ( false !== strpos( $value, '<meta' ) ) {
+			return preg_replace_callback(
+				'/\scontent=(["\'])(.*?)\1/is',
+				function ( $m ) use ( $source, $key ) {
+					$src = self::social_match( html_entity_decode( $m[2], ENT_QUOTES, 'UTF-8' ), $source, $key );
+					if ( null === $src ) {
+						return $m[0];
+					}
+					return ' content=' . $m[1] . esc_attr( $src ) . $m[1];
+				},
+				$value
+			);
+		}
+		$src = self::social_match( $value, $source, $key );
+		return null === $src ? $value : $src;
+	}
+
+	/**
+	 * Source SEO title / description for the current request.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function social_values() {
+		if ( null !== self::$social ) {
+			return self::$social;
+		}
+		self::$social = array();
+		if ( ! function_exists( 'seopress_titles_the_title' ) ) {
+			return self::$social;
+		}
+
+		// Source: run SEOPress with our title / description filters switched off.
+		remove_filter( 'seopress_titles_title', array( __CLASS__, 'filter_title' ), 20 );
+		remove_filter( 'seopress_titles_desc', array( __CLASS__, 'filter_desc' ), 20 );
+		remove_filter( 'option_blogname', array( 'MLOUNTR_Translator', 'filter_option' ) );
+		remove_filter( 'option_blogdescription', array( 'MLOUNTR_Translator', 'filter_option' ) );
+
+		$title = (string) seopress_titles_the_title();
+		$desc  = function_exists( 'seopress_titles_the_description_content' ) ? (string) seopress_titles_the_description_content() : '';
+
+		add_filter( 'seopress_titles_title', array( __CLASS__, 'filter_title' ), 20 );
+		add_filter( 'seopress_titles_desc', array( __CLASS__, 'filter_desc' ), 20 );
+		add_filter( 'option_blogname', array( 'MLOUNTR_Translator', 'filter_option' ) );
+		add_filter( 'option_blogdescription', array( 'MLOUNTR_Translator', 'filter_option' ) );
+
+		// SEOPress returns an empty description in some contexts (the meta
+		// description is built by a different path). Fall back to the source
+		// meta the editor shows for this path.
+		if ( '' === trim( $title ) || '' === trim( $desc ) ) {
+			$source = self::source_meta( self::path_key() );
+			if ( '' === trim( $title ) && ! empty( $source['title'] ) ) {
+				$title = (string) $source['title'];
+			}
+			if ( '' === trim( $desc ) && ! empty( $source['description'] ) ) {
+				$desc = (string) $source['description'];
+			}
+		}
+
+		self::$social = array(
+			'title'       => $title,
+			'description' => $desc,
+		);
+		return self::$social;
+	}
+
+	/**
+	 * Replace a translated social value with the source wording.
+	 *
+	 * @param string $text   Decoded content value.
+	 * @param array  $source Source title / description.
+	 * @param string $key    title|description.
+	 * @return string|null
+	 */
+	private static function social_match( $text, array $source, $key ) {
+		$src = isset( $source[ $key ] ) ? trim( preg_replace( '/\s+/u', ' ', (string) $source[ $key ] ) ) : '';
+		if ( '' === $src ) {
+			return null;
+		}
+		if ( trim( preg_replace( '/\s+/u', ' ', (string) $text ) ) === $src ) {
+			return null;
+		}
+		// Social tags on a translated page always carry the source wording:
+		// the free plugin does not translate Open Graph / Twitter.
+		return $src;
 	}
 
 	/**
@@ -280,9 +420,9 @@ class MLOUNTR_SEO {
 		}
 		$row = self::current_row();
 		if ( '' !== $row['title'] ) {
-			return $row['title'];
+			return self::expand_output( $row['title'] );
 		}
-		return '' !== (string) $value ? mlountr_t( $value, 'seo:title' ) : $value;
+		return '' !== (string) $value ? self::expand_output( mlountr_t( $value, 'seo:title' ) ) : $value;
 	}
 
 	/**
@@ -297,9 +437,9 @@ class MLOUNTR_SEO {
 		}
 		$row = self::current_row();
 		if ( '' !== $row['description'] ) {
-			return $row['description'];
+			return self::expand_output( $row['description'] );
 		}
-		return '' !== (string) $value ? mlountr_t( $value, 'seo:desc' ) : $value;
+		return '' !== (string) $value ? self::expand_output( mlountr_t( $value, 'seo:desc' ) ) : $value;
 	}
 
 	/**
@@ -315,6 +455,13 @@ class MLOUNTR_SEO {
 			'object'      => 'none',
 			'id'          => 0,
 		);
+
+		// Post type archives (shop / product archive …) take their SEO title and
+		// description from SEOPress → Titles & Metas → Archives, not from a page.
+		$archive = self::archive_source( $path );
+		if ( $archive ) {
+			return $archive;
+		}
 
 		$post_id = url_to_postid( home_url( '/' . ltrim( (string) $path, '/' ) ) );
 		if ( ! $post_id && '/' === $path ) {
@@ -339,8 +486,8 @@ class MLOUNTR_SEO {
 				}
 			}
 
-			$out['title']       = (string) $title;
-			$out['description'] = (string) $desc;
+			$out['title']       = self::expand_source( (string) $title, $post_id );
+			$out['description'] = self::expand_source( (string) $desc, $post_id );
 			return $out;
 		}
 
@@ -359,8 +506,8 @@ class MLOUNTR_SEO {
 
 				$out['object']      = 'term';
 				$out['id']          = (int) $term->term_id;
-				$out['title']       = '' !== $t ? $t : (string) $term->name;
-				$out['description'] = '' !== $d ? $d : (string) $term->description;
+				$out['title']       = self::expand_source( '' !== $t ? $t : (string) $term->name, 0, $term );
+				$out['description'] = self::expand_source( '' !== $d ? $d : (string) $term->description, 0, $term );
 				return $out;
 			}
 		}
@@ -368,6 +515,55 @@ class MLOUNTR_SEO {
 		$out['title']       = (string) get_bloginfo( 'name' );
 		$out['description'] = (string) get_bloginfo( 'description' );
 		return $out;
+	}
+
+
+	/**
+	 * SEOPress archive template for a path (Titles & Metas → Archives).
+	 *
+	 * @param string $path Path key.
+	 * @return array|null source_meta shape, or null when the path is not an archive.
+	 */
+	private static function archive_source( $path ) {
+		$path = '/' . trim( (string) $path, '/' );
+		if ( '/' === $path ) {
+			return null;
+		}
+		$opt = get_option( 'seopress_titles_option_name' );
+		if ( ! is_array( $opt ) || empty( $opt['seopress_titles_archive_titles'] ) || ! is_array( $opt['seopress_titles_archive_titles'] ) ) {
+			return null;
+		}
+		$arch  = $opt['seopress_titles_archive_titles'];
+		$types = get_post_types( array( 'public' => true ), 'names' );
+		foreach ( $types as $type ) {
+			$link = get_post_type_archive_link( $type );
+			if ( ! $link ) {
+				continue;
+			}
+			$link_path = '/' . trim( (string) wp_parse_url( $link, PHP_URL_PATH ), '/' );
+			if ( $link_path !== $path ) {
+				continue;
+			}
+			$title = isset( $arch[ $type ]['title'] ) ? (string) $arch[ $type ]['title'] : '';
+			$desc  = isset( $arch[ $type ]['description'] ) ? (string) $arch[ $type ]['description'] : '';
+			if ( '' === trim( $title ) && '' === trim( $desc ) ) {
+				continue;
+			}
+			$obj   = get_post_type_object( $type );
+			$label = ( $obj && isset( $obj->labels->name ) ) ? (string) $obj->labels->name : $type;
+			$extra = array(
+				'%%cpt_plural%%'      => $label,
+				'%%post_type_plural%%' => $label,
+				'%%archive_title%%'   => $label,
+			);
+			return array(
+				'title'       => self::expand_source( $title, 0, null, $extra ),
+				'description' => self::expand_source( $desc, 0, null, $extra ),
+				'object'      => 'archive',
+				'id'          => 0,
+			);
+		}
+		return null;
 	}
 
 	/**
@@ -385,6 +581,116 @@ class MLOUNTR_SEO {
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * Resolve SEOPress %%variables%% in a saved SEO template.
+	 *
+	 * source_meta() reads the raw post meta, e.g.
+	 * "Aluminum Profile Manufacturer in Foshan %%sep%% %%sitetitle%%".
+	 * Handing that string to the editor or to a machine translator leaks the
+	 * placeholders (and a translator mangles them), so expand the tokens to
+	 * the default-language wording first.
+	 *
+	 * @param string       $text    Template.
+	 * @param int          $post_id Post id (0 for term / home fallbacks).
+	 * @param WP_Term|null $term    Term for term archives.
+	 * @param array        $extra   Extra token → value pairs (post type archive …).
+	 * @return string
+	 */
+	private static function expand_source( $text, $post_id = 0, $term = null, $extra = array() ) {
+		$text = (string) $text;
+		if ( '' === $text || false === strpos( $text, '%%' ) ) {
+			return $text;
+		}
+		$sep  = (string) get_option( 'seopress_titles_sep', '-' );
+		$sep  = '' !== $sep ? $sep : '-';
+		$name = self::raw_option( 'blogname' );
+		$desc = self::raw_option( 'blogdescription' );
+
+		$map = array(
+			'%%sep%%'          => $sep,
+			'%%sitetitle%%'    => $name,
+			'%%sitename%%'     => $name,
+			'%%sitedesc%%'     => $desc,
+			'%%tagline%%'      => $desc,
+			'%%currentyear%%'  => gmdate( 'Y' ),
+			'%%currentmonth%%' => gmdate( 'F' ),
+			'%%currentday%%'   => gmdate( 'j' ),
+		);
+
+		if ( $post_id ) {
+			$post = get_post( $post_id );
+			if ( $post ) {
+				$excerpt = '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 30, '…' );
+				$date    = mysql2date( get_option( 'date_format' ), $post->post_date );
+				$map    += array(
+					'%%post_title%%'   => (string) $post->post_title,
+					'%%title%%'        => (string) $post->post_title,
+					'%%post_excerpt%%' => $excerpt,
+					'%%excerpt%%'      => $excerpt,
+					'%%post_content%%' => wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 55, '…' ),
+					'%%post_url%%'     => (string) get_permalink( $post ),
+					'%%post_date%%'    => $date,
+					'%%date%%'         => $date,
+				);
+			}
+		} elseif ( $term instanceof WP_Term ) {
+			$map += array(
+				'%%term_title%%'       => (string) $term->name,
+				'%%term_description%%' => (string) $term->description,
+			);
+		}
+
+		if ( is_array( $extra ) && $extra ) {
+			$map += $extra;
+		}
+
+		return str_replace( array_keys( $map ), array_values( $map ), $text );
+	}
+
+	/**
+	 * Leftover %%variables%% in a translated SEO value: swap them for the
+	 * current-language equivalents so the front end never prints them.
+	 *
+	 * @param string $text Value.
+	 * @return string
+	 */
+	private static function expand_output( $text ) {
+		$text = (string) $text;
+		if ( '' === $text || false === strpos( $text, '%%' ) ) {
+			return $text;
+		}
+		$sep = (string) get_option( 'seopress_titles_sep', '-' );
+		$sep = '' !== $sep ? $sep : '-';
+
+		$map = array(
+			'%%sep%%'       => $sep,
+			'%%sitetitle%%' => (string) get_bloginfo( 'name' ),
+			'%%sitename%%'  => (string) get_bloginfo( 'name' ),
+			'%%sitedesc%%'  => (string) get_bloginfo( 'description' ),
+			'%%tagline%%'   => (string) get_bloginfo( 'description' ),
+		);
+		return str_replace( array_keys( $map ), array_values( $map ), $text );
+	}
+
+	/**
+	 * Read a WP option without our own translation filter.
+	 *
+	 * @param string $name Option name.
+	 * @return string
+	 */
+	private static function raw_option( $name ) {
+		$hook = 'option_' . $name;
+		$had  = has_filter( $hook, array( 'MLOUNTR_Translator', 'filter_option' ) );
+		if ( $had ) {
+			remove_filter( $hook, array( 'MLOUNTR_Translator', 'filter_option' ) );
+		}
+		$value = (string) get_option( $name );
+		if ( $had ) {
+			add_filter( $hook, array( 'MLOUNTR_Translator', 'filter_option' ) );
+		}
+		return $value;
 	}
 
 	/* -------------------------------------------------------------- head net */

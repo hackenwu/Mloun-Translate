@@ -1423,7 +1423,7 @@ class MLOUNTR_Admin {
 
 						<h3 class="mt-seo-h3"><?php esc_html_e( 'How to edit the per-language SEO fields', 'mloun-translate' ); ?></h3>
 						<ol class="mt-seo-steps">
-							<li><span class="mt-step-dot">1</span><?php esc_html_e( 'Open any page on the front end with ?mt_edit=1.', 'mloun-translate' ); ?></li>
+							<li><span class="mt-step-dot">1</span><?php esc_html_e( 'Open any page on the front end with ?mlountr_edit=1 (or use the editor button in the admin bar).', 'mloun-translate' ); ?></li>
 							<li><span class="mt-step-dot">2</span><?php esc_html_e( 'Click “SEO” in the bottom bar and pick a language.', 'mloun-translate' ); ?></li>
 							<li><span class="mt-step-dot">3</span><?php esc_html_e( 'Write a title and description — or hit translate to fill them automatically.', 'mloun-translate' ); ?></li>
 						</ol>

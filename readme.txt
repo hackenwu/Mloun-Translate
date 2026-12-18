@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.193
+Stable tag: 0.99.216
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,7 +107,49 @@ Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
 
-= 0.99.193 =
+= 0.99.216 =
+* Free keeps JSON-LD structured data in the source language (schema translation is a PRO feature); reverse lookup now uses a real translation→source map.
+
+= 0.99.214 =
+* Plugin Check: removed the temporary trace diagnostics and switched direct filesystem / unsanitized reads to WordPress helpers.
+
+= 0.99.213 =
+* Editor: untranslated post summaries now get a pencil too, so they can be translated from the front-end editor.
+
+= 0.99.212 =
+* Editor: theme-generated post summaries (Woodmart builds them straight from post_content) are translated during the loop, so they get a pencil and can be edited in the front-end editor.
+
+= 0.99.211 =
+* Fix: the front-end editor page is translated again. On very large pages (the editor adds a multi-megabyte data block) the marker split regex hit the PCRE backtrack limit and the whole page was left in the source language, so auto excerpts showed English and offered no pencil in edit mode.
+
+= 0.99.210 =
+* Diagnostics: trace reports why the output buffer is skipped or left open.
+
+= 0.99.209 =
+* Diagnostics: trace records get_the_excerpt and the_excerpt filter inputs.
+
+= 0.99.208 =
+* Diagnostics: trace records the_content / excerpt filter calls and wp_trim_excerpt output.
+
+= 0.99.207 =
+* Diagnostics: trace records the buffer start and how the probed text splits across buffered parts.
+
+= 0.99.206 =
+* Diagnostics: the trace keeps only the HTML fragments that contain the probed text.
+
+= 0.99.205 =
+* Diagnostics: ?mlountr_trace=<prefix> together with ?mlountr_debug=1 logs dictionary lookups for texts starting with that prefix.
+
+= 0.99.204 =
+* Fix: the front-end editor UI now stays in the editing user's profile language. Interface translation no longer rewrites our own strings (e.g. the Save button) into the page language.
+
+= 0.99.203 =
+* Fix: when a compiled dictionary file is missing (uploads cleaned or not writable), the page now falls back to the database dictionary instead of rendering English. Previously the empty group was marked as loaded, so every string after the 500-lookup cap stayed in the source language (e.g. auto excerpts on the blog list).
+
+= 0.99.202 =
+* Diagnostics: /wp-json/mloun-translate/v1/debug?probe=<text>&lang=xx now reports normalize/hash, skip flag and whether the compiled dictionary holds the entry.
+
+= 0.99.201 =
 * readme: documented the Developer options page in the FAQ and restored the per-version changelog entries below.
 
 = 0.99.191 =

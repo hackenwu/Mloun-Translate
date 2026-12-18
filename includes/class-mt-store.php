@@ -113,6 +113,53 @@ class MLOUNTR_Store {
 	}
 
 	/**
+	 * Normalized translation → source map.
+	 *
+	 * Used to put rendered strings back into the source language (free: JSON-LD
+	 * must keep the source wording). Identity rows (source === translated) are
+	 * skipped so they can never hide a real translation pair.
+	 *
+	 * @param string $lang Language.
+	 * @return array<string,string>
+	 */
+	public static function reverse_map( $lang ) {
+		global $wpdb;
+
+		$cache_key = 'mlountr_rev_' . $lang;
+		$cached    = wp_cache_get( $cache_key, 'mloun_translate' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$stored = get_transient( $cache_key );
+		if ( is_array( $stored ) ) {
+			wp_cache_set( $cache_key, $stored, 'mloun_translate', 3600 );
+			return $stored;
+		}
+
+		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT source, translated FROM {$table} WHERE lang = %s AND context <> 'block' AND translated <> '' AND translated <> source LIMIT 60000",
+				$lang
+			),
+			ARRAY_A
+		);
+
+		$map = array();
+		foreach ( (array) $rows as $row ) {
+			$t = self::normalize( (string) $row['translated'] );
+			if ( '' !== $t && ! isset( $map[ $t ] ) ) {
+				$map[ $t ] = (string) $row['source'];
+			}
+		}
+		set_transient( $cache_key, $map, 6 * HOUR_IN_SECONDS );
+		wp_cache_set( $cache_key, $map, 'mloun_translate', 3600 );
+
+		return $map;
+	}
+
+	/**
 	 * Read one stored translation back.
 	 *
 	 * @param string $lang   Language code.
@@ -789,6 +836,8 @@ class MLOUNTR_Store {
 	public static function flush( $lang ) {
 		wp_cache_delete( 'mlountr_map_' . $lang, 'mloun_translate' );
 		wp_cache_delete( 'mlountr_img_' . $lang, 'mloun_translate' );
+		wp_cache_delete( 'mlountr_rev_' . $lang, 'mloun_translate' );
+		delete_transient( 'mlountr_rev_' . $lang );
 	}
 
 	/**

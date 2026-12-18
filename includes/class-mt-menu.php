@@ -91,7 +91,7 @@ class MLOUNTR_Menu {
 			$output = preg_replace( '/\shref="[^"]*"/i', ' href="' . esc_url( $url ) . '"', $output, 1 );
 			// Always tag the anchor so the output pass knows this link owns its URL.
 			if ( false === stripos( $output, 'data-mt-lang=' ) ) {
-				$output = preg_replace( '#<a#i', '<a data-mt-lang="' . esc_attr( $code ) . '"', $output, 1 );
+				$output = preg_replace( '#<a\b#i', '<a data-mt-lang="' . esc_attr( $code ) . '"', $output, 1 );
 			}
 			if ( false === stripos( $output, 'hreflang=' ) ) {
 				$output = preg_replace(
@@ -145,7 +145,7 @@ class MLOUNTR_Menu {
 					$output = preg_replace( '/(<a\b[^>]*>)/i', '$1' . $flag, $output, 1 );
 				}
 				if ( false === strpos( $output, 'mt-flag' ) ) {
-					$output = preg_replace( '/(<a[^>]*>)/i', '$1' . $flag, $output, 1 );
+					$output = preg_replace( '/(<a\b[^>]*>)/i', '$1' . $flag, $output, 1 );
 				}
 
 				// Short / flag-only names: rewrite the visible label (the theme keeps
@@ -451,6 +451,11 @@ class MLOUNTR_Menu {
 			$path = substr( $path, strlen( $home_path ) );
 		}
 
+		// Keep the trailing slash exactly as the request had it. Adding one
+		// unconditionally produced /ar/products/ on a no-trailing-slash site:
+		// WordPress' canonical redirect then dropped the language prefix and
+		// the click bounced back to the English page.
+		$trailing = ( '/' === substr( $path, -1 ) );
 		$segments = explode( '/', trim( $path, '/' ) );
 
 		// Strip every leading language prefix (defensive: the URI may already
@@ -460,7 +465,7 @@ class MLOUNTR_Menu {
 		}
 
 		$rel = '/' . implode( '/', array_filter( $segments, 'strlen' ) );
-		if ( '/' !== $rel ) {
+		if ( '/' !== $rel && $trailing ) {
 			$rel .= '/';
 		}
 
