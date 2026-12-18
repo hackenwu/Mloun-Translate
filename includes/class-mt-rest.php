@@ -1346,11 +1346,6 @@ class MLOUNTR_REST {
 		$provider          = (string) apply_filters( 'mlountr_provider', MLOUNTR_Languages::get( 'auto_provider' ), $lang );
 		self::$last_error  = '';
 
-		if ( MLOUNTR_Languages::is_locked_provider( $provider ) ) {
-			self::$last_error = __('This provider is not available. Choose DeepL, Google Translate or DeepSeek.', 'mloun-translate');
-			return array();
-		}
-
 		// Daily character budget — a runaway batch must never become a huge bill.
 		$budget = self::quota_left();
 		if ( $budget <= 0 ) {
@@ -1388,25 +1383,111 @@ class MLOUNTR_REST {
 			return $custom;
 		}
 
-		$result = array();
+		/**
+		 * Ordered list of providers to try for this batch.
+		 *
+		 * The first entry is the provider chosen in the settings screen; PRO
+		 * appends its backup providers here (failover).
+		 *
+		 * @param string[] $chain Providers, most preferred first.
+		 * @param string   $lang  Target language.
+		 * @param string[] $texts Texts of this batch.
+		 */
+		$chain = (array) apply_filters( 'mlountr_provider_chain', array( $provider ), $lang, $texts );
+		$chain = array_values( array_filter( array_map( 'strval', $chain ) ) );
+		if ( ! $chain ) {
+			$chain = array( $provider );
+		}
+		$retries = max( 0, min( 3, (int) apply_filters( 'mlountr_provider_retries', 0, $lang ) ) );
+		$backoff = max( 0, min( 5000, (int) apply_filters( 'mlountr_provider_backoff_ms', 400, $lang ) ) );
+
+		$errors = array();
+		foreach ( $chain as $prov ) {
+			if ( MLOUNTR_Languages::is_locked_provider( $prov ) ) {
+				$errors[] = __( 'This provider is not available. Choose DeepL, Google Translate or DeepSeek.', 'mloun-translate' );
+				continue;
+			}
+			$try      = 0;
+			$attempts = 1 + $retries;
+			while ( $try < $attempts ) {
+				self::$last_error = '';
+				$result           = self::provider_call( $prov, $texts, $lang );
+				if ( $result ) {
+					self::add_chars( self::sum_chars( array_keys( $result ) ) );
+					/**
+					 * Fires after one provider answered a batch.
+					 *
+					 * @param string $prov  Provider code.
+					 * @param string $lang  Target language.
+					 * @param bool   $ok    Whether the call returned translations.
+					 * @param string $error Error message (empty on success).
+					 * @param int    $try   Attempt number, starting at 1.
+					 */
+					do_action( 'mlountr_provider_result', $prov, $lang, true, '', $try + 1 );
+					return $result;
+				}
+				$err = (string) self::$last_error;
+				if ( '' === $err ) {
+					$err = __( 'Unknown provider error.', 'mloun-translate' );
+				}
+				$errors[] = $err;
+				do_action( 'mlountr_provider_result', $prov, $lang, false, $err, $try + 1 );
+				$try++;
+				if ( $try < $attempts && self::retryable_error( $err ) ) {
+					if ( $backoff > 0 ) {
+						usleep( (int) ( $backoff * 1000 * $try ) );
+					}
+					continue;
+				}
+				break;
+			}
+		}
+
+		self::$last_error = $errors ? (string) end( $errors ) : '';
+		return array();
+	}
+
+	/**
+	 * Call one provider once.
+	 *
+	 * @param string   $provider Provider code.
+	 * @param string[] $texts    Texts.
+	 * @param string   $lang     Target language.
+	 * @return array
+	 */
+	private static function provider_call( $provider, array $texts, $lang ) {
 		if ( 'deepl' === $provider ) {
-			$result = self::deepl( $texts, $lang );
-		} elseif ( 'google' === $provider ) {
-			$result = self::google( $texts, $lang );
-		} elseif ( 'deepseek' === $provider ) {
-			$result = self::chat_compat( $provider, $texts, $lang );
-		} else {
-			// Providers registered through mlountr_compat_providers (PRO AI:
-			// OpenAI, Claude, Qwen, GLM …) all speak /chat/completions.
-			$conf   = self::compat_conf( $provider );
-			$result = $conf ? self::chat_compat( $provider, $texts, $lang ) : array();
+			return self::deepl( $texts, $lang );
 		}
-
-		if ( $result ) {
-			self::add_chars( self::sum_chars( array_keys( $result ) ) );
+		if ( 'google' === $provider ) {
+			return self::google( $texts, $lang );
 		}
+		if ( 'deepseek' === $provider ) {
+			return self::chat_compat( $provider, $texts, $lang );
+		}
+		// Providers registered through mlountr_compat_providers (PRO AI:
+		// OpenAI, Claude, Qwen, GLM …) all speak /chat/completions.
+		$conf = self::compat_conf( $provider );
+		return $conf ? self::chat_compat( $provider, $texts, $lang ) : array();
+	}
 
-		return $result;
+	/**
+	 * Whether an error is worth retrying on the same provider.
+	 *
+	 * @param string $message Error message.
+	 * @return bool
+	 */
+	private static function retryable_error( $message ) {
+		$message = strtolower( (string) $message );
+		if ( preg_match( '/\b(429|500|502|503|504)\b/', $message ) ) {
+			return true;
+		}
+		foreach ( array( 'timed out', 'timeout', 'curl error', 'cURL error', 'rate limit', 'too many requests', 'temporarily', 'overloaded', 'try again', 'connection reset' ) as $needle ) {
+			if ( false !== strpos( $message, strtolower( $needle ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

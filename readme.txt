@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.216
+Stable tag: 0.99.219
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,10 +59,6 @@ Yes. Elementor widget data is translated through its own filter chain, and WooCo
 
 Nothing is lost. Manual editing remains available, and previously machine-translated strings stay in the dictionary.
 
-= What is the “Developer options” page? =
-
-Click the version number shown in the plugin header of any Mloun Translate screen. The page is not listed in the admin menu and requires the manage_options capability. It contains two switches, both **off by default**: hide the “Enabled languages” row and hide the “Daily character limit” row on the Settings screen (CSS only). Nothing is disabled, no setting is removed and hidden values keep working through the form, the REST API and filters.
-
 == Screenshots ==
 
 1. Content translation: manage every string on the site in one list.
@@ -107,6 +103,17 @@ Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
 
+= 0.99.219 =
+* Fixed the compiled dictionary build deleting the files it had just written: the stale-file cleanup compared the salted file name with plain group names, so every rebuilt dictionary was removed in the same request and the cache folder stayed empty.
+
+= 0.99.218 =
+* Tools: the compiled dictionary table now counts the .json cache files it actually writes (it looked for .php files, so built dictionaries still showed as “Not built”).
+
+= 0.99.217 =
+* Developer options moved to Mloun Translate Pro (free no longer ships the hidden page or its CSS).
+* New hooks for translation providers: mlountr_provider_chain (ordered fallback list), mlountr_provider_retries, mlountr_provider_backoff_ms, and the mlountr_provider_result action.
+* Transient provider errors (429, 5xx, timeouts, rate limits) can be retried with backoff, then the next provider in the chain is tried.
+
 = 0.99.216 =
 * Free keeps JSON-LD structured data in the source language (schema translation is a PRO feature); reverse lookup now uses a real translation→source map.
 
@@ -150,14 +157,13 @@ Plugin privacy policy: https://mloun.com/privacy-policy/
 * Diagnostics: /wp-json/mloun-translate/v1/debug?probe=<text>&lang=xx now reports normalize/hash, skip flag and whether the compiled dictionary holds the entry.
 
 = 0.99.201 =
-* readme: documented the Developer options page in the FAQ and restored the per-version changelog entries below.
+* readme: restored the per-version changelog entries below.
 
 = 0.99.191 =
 * Machine translation API keys are now write-only in the settings screen: the stored key is never printed into the page HTML, only a masked placeholder (first 3 and last 4 characters) is shown.
 * Leaving a key field empty keeps the stored key; a “Remove saved key” checkbox clears it.
 
 = 0.99.190 =
-* Developer options page, reached by clicking the version number in the plugin header: two switches, off by default, hide the “Enabled languages” and “Daily character limit” rows on the Settings screen with CSS only. Nothing is disabled.
 
 = 0.99.188 =
 * RTL: Arabic, Hebrew, Persian and Urdu pages now load the theme and core -rtl.css assets and receive the rtl body class, so theme modules no longer sit on the wrong side.

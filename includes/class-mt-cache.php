@@ -255,12 +255,18 @@ class MLOUNTR_Cache {
 			}
 		}
 
-		// Drop group files that no longer exist.
+		// Drop group files that no longer exist. Names carry the site salt:
+		// dict-{lang}-{salt}-{group}.json — strip it before looking up the group.
+		$salt_prefix = self::salt() . '-';
 		foreach ( (array) glob( self::path( $lang, '*' ) ) as $file ) {
 			if ( ! preg_match( '/^dict-' . preg_quote( $lang, '/' ) . '-(.+)\.json$/', basename( $file ), $m ) ) {
 				continue;
 			}
-			if ( ! isset( $counts[ $m[1] ] ) ) {
+			if ( 0 !== strpos( $m[1], $salt_prefix ) ) {
+				continue;
+			}
+			$mt_group = substr( $m[1], strlen( $salt_prefix ) );
+			if ( ! isset( $counts[ $mt_group ] ) ) {
 				@unlink( $file ); // phpcs:ignore
 			}
 		}

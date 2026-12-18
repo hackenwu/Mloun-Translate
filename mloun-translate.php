@@ -3,7 +3,7 @@
  * Plugin Name:       Mloun Translate
  * Plugin URI:        https://wordpress.org/plugins/mloun-translate/
  * Description:       Add extra languages without duplicating content — translations live in a dictionary and render at runtime, with a front-end visual editor.
- * Version:           0.99.216
+ * Version:           0.99.219
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Mloun
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MLOUNTR_DB_VERSION', '4' );
-define( 'MLOUNTR_VERSION', '0.99.216' );
+define( 'MLOUNTR_VERSION', '0.99.219' );
 define( 'MLOUNTR_FILE', __FILE__ );
 define( 'MLOUNTR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLOUNTR_URL', plugin_dir_url( __FILE__ ) );
