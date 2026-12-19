@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.219
+Stable tag: 0.99.221
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,12 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.221 =
+* Editor admin-bar menu: languages list is filterable (mlountr_editor_targets) and the “Translation manager” link only shows to users who can manage the plugin.
+
+= 0.99.220 =
+* New filters for non-admin editors: mlountr_rest_can_edit, mlountr_can_edit_lang and mlountr_editor_can_edit (used by PRO's reviewer role to limit edits to selected languages).
 
 = 0.99.219 =
 * Fixed the compiled dictionary build deleting the files it had just written: the stale-file cleanup compared the salted file name with plain group names, so every rebuilt dictionary was removed in the same request and the cache folder stayed empty.

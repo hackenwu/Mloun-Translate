@@ -45,7 +45,8 @@ class MLOUNTR_Editor {
 			return;
 		}
 
-		$targets = MLOUNTR_Languages::targets();
+		/** This filter is documented in admin_bar(). */
+		$targets = (array) apply_filters( 'mlountr_editor_targets', MLOUNTR_Languages::targets() );
 		if ( ! $targets ) {
 			return;
 		}
@@ -78,7 +79,17 @@ class MLOUNTR_Editor {
 		 * @param string $capability Capability name.
 		 */
 		$capability = (string) apply_filters( 'mlountr_editor_capability', 'edit_posts' );
-		return current_user_can( $capability );
+		if ( ! current_user_can( $capability ) ) {
+			return false;
+		}
+		/**
+		 * Final say on opening the front-end editor for the current language.
+		 *
+		 * PRO restricts reviewers to their assigned languages.
+		 *
+		 * @param bool $allowed Allowed by default.
+		 */
+		return (bool) apply_filters( 'mlountr_editor_can_edit', true );
 	}
 
 	/**
@@ -131,7 +142,14 @@ class MLOUNTR_Editor {
 			return;
 		}
 		self::load_user_locale_domain();
-		$targets = MLOUNTR_Languages::targets();
+		/**
+		 * Languages shown in the admin bar editor menu.
+		 *
+		 * PRO narrows this list to the reviewer's assigned languages.
+		 *
+		 * @param string[] $targets Target language codes.
+		 */
+		$targets = (array) apply_filters( 'mlountr_editor_targets', MLOUNTR_Languages::targets() );
 		if ( ! $targets ) {
 			return;
 		}
@@ -159,14 +177,16 @@ class MLOUNTR_Editor {
 			);
 		}
 
-		$bar->add_node(
-			array(
-				'parent' => 'mt-editor',
-				'id'     => 'mt-editor-manage',
-				'title'  => __( 'Translation manager', 'mloun-translate' ),
-				'href'   => admin_url( 'admin.php?page=mloun-translate' ),
-			)
-		);
+		if ( current_user_can( 'manage_options' ) ) {
+			$bar->add_node(
+				array(
+					'parent' => 'mt-editor',
+					'id'     => 'mt-editor-manage',
+					'title'  => __( 'Translation manager', 'mloun-translate' ),
+					'href'   => admin_url( 'admin.php?page=mloun-translate' ),
+				)
+			);
+		}
 	}
 
 	/**

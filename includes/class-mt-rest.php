@@ -362,8 +362,40 @@ class MLOUNTR_REST {
 		);
 	}
 
-	public static function can_edit() {
-		return is_user_logged_in() && current_user_can( 'manage_options' );
+	public static function can_edit( $req = null ) {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		/**
+		 * Allow other roles (e.g. PRO's reviewer) to use the editing endpoints.
+		 *
+		 * @param bool             $allowed Current decision.
+		 * @param WP_REST_Request $req     Current request.
+		 */
+		if ( ! apply_filters( 'mlountr_rest_can_edit', false, $req ) ) {
+			return false;
+		}
+		if ( $req instanceof WP_REST_Request ) {
+			$lang = (string) $req->get_param( 'lang' );
+			if ( '' === $lang ) {
+				// Listing strings without a language would expose every language.
+				if ( false !== strpos( (string) $req->get_route(), '/strings' ) ) {
+					return false;
+				}
+				return true;
+			}
+			/**
+			 * Per-language permission for non-admin editors.
+			 *
+			 * @param bool   $allowed Allowed by default.
+			 * @param string $lang    Language code.
+			 */
+			return (bool) apply_filters( 'mlountr_can_edit_lang', true, $lang );
+		}
+		return true;
 	}
 
 	/**
