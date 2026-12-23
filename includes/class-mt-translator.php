@@ -329,10 +329,85 @@ class MLOUNTR_Translator {
 	 * @return bool
 	 */
 	private static function collectable( $text ) {
-		if ( 'zh' === (string) MLOUNTR_Router::current() && preg_match( '/[\x{4e00}-\x{9fff}]/u', (string) $text ) ) {
+		if ( MLOUNTR_Store::looks_like_markup( (string) $text ) || MLOUNTR_Store::looks_like_code( (string) $text ) || MLOUNTR_Store::looks_like_code_blob( (string) $text ) ) {
+			return false;
+		}
+		if ( self::looks_target_script( (string) $text ) ) {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Is this text already written in the current target language's script?
+	 *
+	 * @param string      $text Text.
+	 * @param string|null $lang Language (defaults to the current one).
+	 * @return bool
+	 */
+	private static function looks_target_script( $text, $lang = null ) {
+		$lang = null === $lang ? (string) MLOUNTR_Router::current() : (string) $lang;
+		if ( '' === $lang || MLOUNTR_Languages::is_default( $lang ) ) {
+			return false;
+		}
+		return MLOUNTR_Store::looks_target_script( (string) $text, $lang );
+	}
+
+	/**
+	 * Replace already-translated text nodes with their stored source strings.
+	 *
+	 * @param string $html Fragment.
+	 * @param string $lang Language.
+	 * @return string
+	 */
+	private static function restore_source_html( $html, $lang ) {
+		if ( ! is_string( $html ) || '' === $html || false === strpos( $html, '<' ) ) {
+			return $html;
+		}
+		$lang = (string) $lang;
+		if ( '' === $lang || MLOUNTR_Languages::is_default( $lang ) ) {
+			return $html;
+		}
+		$re = MLOUNTR_Store::target_script_regex( $lang );
+		if ( '' === $re || ! preg_match( '/' . $re . '/u', $html ) ) {
+			return $html;
+		}
+		static $maps = array();
+		if ( ! isset( $maps[ $lang ] ) ) {
+			$maps[ $lang ] = MLOUNTR_Store::reverse_map( $lang );
+		}
+		$map = $maps[ $lang ];
+		if ( ! is_array( $map ) || ! $map ) {
+			return $html;
+		}
+		$saved = array();
+		$html  = preg_replace_callback(
+			'#<(script|style|pre|code|textarea)\b[^>]*>.*?</\1>#is',
+			function ( $m ) use ( &$saved ) {
+				$key           = '<!--mtrs' . count( $saved ) . '-->';
+				$saved[ $key ] = $m[0];
+				return $key;
+			},
+			$html
+		);
+		$html = preg_replace_callback(
+			'#>([^<>]+)<#u',
+			function ( $m ) use ( $map ) {
+				$raw  = $m[1];
+				$norm = MLOUNTR_Store::normalize( $raw );
+				if ( '' === $norm || ! isset( $map[ $norm ] ) ) {
+					return $m[0];
+				}
+				$lead = preg_match( '/^(\s*)/u', $raw, $a ) ? $a[1] : '';
+				$tail = preg_match( '/(\s*)$/u', $raw, $b ) ? $b[1] : '';
+				return '>' . $lead . esc_html( (string) $map[ $norm ] ) . $tail . '<';
+			},
+			$html
+		);
+		if ( $saved ) {
+			$html = strtr( (string) $html, $saved );
+		}
+		return (string) $html;
 	}
 
 	private static function active() {
@@ -685,6 +760,10 @@ class MLOUNTR_Translator {
 		if ( null !== self::$reverse && isset( self::$reverse[ $norm ] ) ) {
 			return $text;
 		}
+		// Text already written in the target language can never be a source.
+		if ( self::looks_target_script( $norm ) ) {
+			return $text;
+		}
 
 		$hash = MLOUNTR_Store::hash( $norm );
 		if ( isset( $dict[ $hash ] ) && '' !== (string) $dict[ $hash ] ) {
@@ -705,6 +784,10 @@ class MLOUNTR_Translator {
 			$row = MLOUNTR_Store::get( MLOUNTR_Router::current(), $norm );
 			if ( null !== $row && '' !== trim( (string) $row ) ) {
 				self::$dict[ $hash ] = (string) $row;
+				$rev_norm = MLOUNTR_Store::normalize( (string) $row );
+				if ( '' !== $rev_norm ) {
+					self::$reverse[ $rev_norm ] = $hash;
+				}
 				self::$seen[ $norm ] = array(
 					't' => (string) $row,
 					'c' => $context,
@@ -752,6 +835,15 @@ class MLOUNTR_Translator {
 		}
 
 		$lang = MLOUNTR_Router::current();
+
+		// Elementor (and some content filters) translate their data before the
+		// buffer pass, so this HTML can arrive already translated. Put it back
+		// into the source language first: otherwise the editor records Arabic
+		// paragraphs as "source" and the block dictionary keys are wrong.
+		$restored = self::restore_source_html( $html, $lang );
+		if ( $restored !== $html ) {
+			$html = $restored;
+		}
 
 		// Paragraph translation wins: it keeps the source word order and tags.
 		$whole_text = self::plain_text( $html );
@@ -955,6 +1047,13 @@ class MLOUNTR_Translator {
 	private static $blocks = array();
 
 	/**
+	 * Intermediate output-buffer chunks held until the final flush.
+	 *
+	 * @var string
+	 */
+	private static $buffer_hold = '';
+
+	/**
 	 * Remember a rendered block so the editor can offer paragraph-level editing.
 	 *
 	 * @param string $source      Source HTML.
@@ -974,7 +1073,7 @@ class MLOUNTR_Translator {
 
 		// Elementor renders some widgets twice; the second pass already carries
 		// the translated text. Never show (or re-save) that as a source.
-		if ( self::looks_translated( $txt ) ) {
+		if ( self::looks_translated( $txt ) || self::looks_target_script( $txt ) ) {
 			return;
 		}
 
@@ -1452,6 +1551,10 @@ class MLOUNTR_Translator {
 		if ( self::is_number_like( $text ) ) {
 			return true;
 		}
+		// Model numbers, SKUs and technical codes stay verbatim.
+		if ( MLOUNTR_Store::looks_like_code( $text ) || MLOUNTR_Store::looks_like_code_blob( $text ) ) {
+			return true;
+		}
 		// Asset handles, file names and slugs are not site copy.
 		if ( preg_match( '/\.[a-z0-9]{2,4}$/i', $text ) || preg_match( '/^[a-z0-9]+(-[a-z0-9]+){3,}$/i', $text ) ) {
 			return true;
@@ -1868,9 +1971,23 @@ class MLOUNTR_Translator {
 	 * @param string $html Buffered HTML.
 	 * @return string
 	 */
-	public static function buffer_callback( $html ) {
-
-		if ( ! is_string( $html ) || '' === $html || strlen( $html ) > 4000000 ) {
+	public static function buffer_callback( $html, $phase = 0 ) {
+		// Output buffers can be flushed in chunks (compression, explicit flush).
+		// A chunk may start in the middle of an inline <script>, so the script
+		// guard cannot see its opening tag and would translate JSON/JS as copy.
+		// Hold intermediate chunks and only process the complete document.
+		if ( ! is_string( $html ) ) {
+			return $html;
+		}
+		if ( ! ( $phase & PHP_OUTPUT_HANDLER_FINAL ) ) {
+			self::$buffer_hold .= $html;
+			return '';
+		}
+		if ( '' !== self::$buffer_hold ) {
+			$html              = self::$buffer_hold . $html;
+			self::$buffer_hold = '';
+		}
+		if ( '' === $html || strlen( $html ) > 4000000 ) {
 			return $html;
 		}
 
@@ -2009,6 +2126,15 @@ class MLOUNTR_Translator {
 
 		$out = self::prefix_links( $out );
 		$out = self::fix_switcher_hrefs( $out );
+		/**
+		 * Fires on the finished document HTML before it is sent.
+		 *
+		 * PRO uses this to translate JSON-LD schema blocks, which the free
+		 * plugin keeps in the source language.
+		 *
+		 * @param string $out Document HTML.
+		 */
+		$out = apply_filters( 'mlountr_final_html', $out );
 		$out = self::revert_schema_json( $out );
 		return $out;
 	}
@@ -2028,7 +2154,8 @@ class MLOUNTR_Translator {
 		if ( ! is_string( $html ) || false === stripos( $html, 'application/ld+json' ) ) {
 			return $html;
 		}
-		if ( defined( 'MTP_VERSION' ) && class_exists( 'MTP_License' ) && method_exists( 'MTP_License', 'is_active' ) && MTP_License::is_active() ) {
+		// PRO owns schema translation (it works with or without a licence).
+		if ( defined( 'MTP_VERSION' ) ) {
 			return $html;
 		}
 		$lang = MLOUNTR_Router::current();

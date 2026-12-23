@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.221
+Stable tag: 0.99.238
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,54 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.238 =
+* When Mloun Translate PRO is active, the free "Translate pages on visit" auto-translation is now paused (not just hidden), so PRO's "Who triggers it" setting is the single source of truth for automatic translation. The stored free value is kept and resumes if PRO is deactivated.
+
+= 0.99.237 =
+* Fix PHP warning "preg_match_all(): Unknown modifier ']'" in the code-blob detector (class-mt-store.php) — an unescaped forward slash closed the pattern early on every scanned string.
+
+= 0.99.236 =
+* Settings -> Auto translation: when Mloun Translate PRO is active, the "Translate pages on visit" toggle is replaced by a note pointing to the PRO Instant translation settings, so the two overlapping switches no longer confuse. The stored value is kept untouched.
+
+= 0.99.235 =
+* Rich translation editor: force dark text colour so the existing Arabic/other translation is readable inside the panel (it inherited an almost-white colour from the theme).
+
+= 0.99.234 =
+* “Edit only this string” from a paragraph opened by hovering now selects the paragraph’s first fragment entry instead of showing the translated paragraph as source.
+
+= 0.99.233 =
+* Fixed opening a rich paragraph by hovering the paragraph itself: the block is matched by its translated text, so the source panel shows the English source instead of an Arabic synthetic fragment.
+
+= 0.99.231 =
+* Completed the dual-mode paragraph editor: full-segment panel now switches to a fragment list, rich paragraphs get a WYSIWYG translation field (bold/link without raw tags), and “Use fragment translations” removes only that paragraph’s block override (new POST /block-delete).
+
+= 0.99.230 =
+* Glossary-locked terms are protected inside longer sentences too: before calling the provider they are swapped for tokens and restored to the configured wording afterwards.
+
+= 0.99.229 =
+* Never store a paragraph/string whose source is already in the target language (legacy translated-as-source rows were being captured on ar pages); Tools: new “Delete translated-as-source rows” cleanup.
+
+= 0.99.228 =
+* Fixed the front-end editor showing target-language text (Arabic) as the source on Elementor pages: HTML translated before the buffer pass is mapped back to its stored source strings, so string entries and paragraph blocks keep English sources and correct dictionary keys. Already-target-language text is never collected as a new source.
+
+= 0.99.227 =
+* Editor string maps apply the dictionary filters (PRO glossary/review terms are no longer listed as pending); machine-translation batches return glossary-locked terms verbatim instead of sending them to the provider.
+
+= 0.99.226 =
+* JSON-LD stays as translated by PRO whenever the PRO plugin is active (the revert no longer depends on an active licence); new `mlountr_final_html` filter lets PRO translate schema blocks printed by the theme.
+
+= 0.99.225 =
+* Editor hides HTML markup / JS-JSON sources from the string list and the batch auto-translate; the auto-translate endpoint rejects them and drops empty provider results (so a page no longer reports “provider returned nothing” for junk entries).
+
+= 0.99.224 =
+* Fixed inline JavaScript/JSON (Elementor frontend config, unicode-escaped data) being collected as translatable copy when PHP flushes the output buffer in chunks mid-<script>: chunks are now held and translated as one complete document. Dictionary rejects JS/JSON blobs; Tools: new “Delete JS/JSON junk rows” cleanup.
+
+= 0.99.223 =
+* Product models, SKUs and technical codes (XL-FZ014, 6063-T5, IP65, 380V) are never collected or machine-translated; Tools: new “Delete model-code rows” cleanup.
+
+= 0.99.222 =
+* Never store raw HTML markup (for example `<meta …`) as a translatable string; the collector and the dictionary reject it. Tools: new “Delete HTML junk rows” cleanup for rows already collected.
 
 = 0.99.221 =
 * Editor admin-bar menu: languages list is filterable (mlountr_editor_targets) and the “Translation manager” link only shows to users who can manage the plugin.

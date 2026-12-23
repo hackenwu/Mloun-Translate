@@ -657,6 +657,10 @@ class MLOUNTR_Admin {
 						<button class="button button-primary" name="op" value="rebuild"><?php esc_html_e( 'Rebuild all', 'mloun-translate' ); ?></button>
 						<button class="button" name="op" value="clear" id="mt-cache-clear"><?php esc_html_e( 'Clear cache', 'mloun-translate' ); ?></button>
 						<button class="button" name="op" value="purge_default" onclick="return confirm('Delete every row stored for the default language? They can never be used.');"><?php esc_html_e( 'Purge default-language rows', 'mloun-translate' ); ?></button>
+						<button class="button" name="op" value="clean_html" onclick="return confirm('Delete untranslated rows whose source is raw HTML markup?');"><?php esc_html_e( 'Delete HTML junk rows', 'mloun-translate' ); ?></button>
+						<button class="button" name="op" value="clean_code" onclick="return confirm('Delete dictionary rows whose source is a product model / SKU code?');"><?php esc_html_e( 'Delete model-code rows', 'mloun-translate' ); ?></button>
+						<button class="button" name="op" value="clean_js" onclick="return confirm('Delete dictionary rows whose source is inline JavaScript / JSON?');"><?php esc_html_e( 'Delete JS/JSON junk rows', 'mloun-translate' ); ?></button>
+						<button class="button" name="op" value="clean_target" onclick="return confirm('Delete rows whose source is already in the target language (translated text captured as source)?');"><?php esc_html_e( 'Delete translated-as-source rows', 'mloun-translate' ); ?></button>
 					</form>
 
 					<?php
@@ -1263,6 +1267,15 @@ class MLOUNTR_Admin {
 									<p class="description"><a href="https://www.deepl.com/pro-api" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get a DeepL API key', 'mloun-translate' ); ?> →</a></p>
 								</td>
 							</tr>
+							<?php if ( defined( 'MTP_VERSION' ) ) : ?>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Translate pages on visit', 'mloun-translate' ); ?></th>
+								<td>
+									<p class="description"><?php esc_html_e( 'Paused while Mloun Translate PRO is active — its Instant translation "Who triggers it" setting governs instead. Your previous choice here is kept and resumes if PRO is deactivated.', 'mloun-translate' ); ?>
+										<a href="<?php echo esc_url( admin_url( 'admin.php?page=mloun-translate-pro&tab=instant' ) ); ?>"><?php esc_html_e( 'Open PRO settings →', 'mloun-translate' ); ?></a></p>
+								</td>
+							</tr>
+							<?php else : ?>
 							<tr>
 								<th scope="row"><?php esc_html_e( 'Translate pages on visit', 'mloun-translate' ); ?></th>
 								<td>
@@ -1271,6 +1284,7 @@ class MLOUNTR_Admin {
 									<p class="description"><?php esc_html_e( 'Administrators only — visitors never trigger it, so the provider bill stays under control. The page renders immediately with the existing translations, the missing ones are sent in small batches (30 per request, 90 per page view) and the page reloads once when they are stored.', 'mloun-translate' ); ?></p>
 								</td>
 							</tr>
+							<?php endif; ?>
 							<tr>
 								<th scope="row"><?php esc_html_e( 'Connection test', 'mloun-translate' ); ?></th>
 								<td>
@@ -1695,6 +1709,42 @@ class MLOUNTR_Admin {
 		} elseif ( 'clear' === $op ) {
 			$n = MLOUNTR_Cache::clear();
 			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of files */ __( 'Cleared %d cache files', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'clean_html' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::codes() as $lang ) {
+				if ( MLOUNTR_Languages::is_default( $lang ) ) {
+					continue;
+				}
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'html' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d HTML junk rows', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'clean_code' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::codes() as $lang ) {
+				if ( MLOUNTR_Languages::is_default( $lang ) ) {
+					continue;
+				}
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'code' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d model-code rows', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'clean_js' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::codes() as $lang ) {
+				if ( MLOUNTR_Languages::is_default( $lang ) ) {
+					continue;
+				}
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'js' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d JS/JSON junk rows', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'clean_target' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::codes() as $lang ) {
+				if ( MLOUNTR_Languages::is_default( $lang ) ) {
+					continue;
+				}
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'target' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d translated-as-source rows', 'mloun-translate' ), (int) $n ), false );
 		} elseif ( 'admin_only' === $op ) {
 			$groups = isset( $_POST['groups'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['groups'] ) ) : array();
 			MLOUNTR_Cache::set_admin_only( $groups );
@@ -1923,7 +1973,9 @@ class MLOUNTR_Admin {
 				'auto_provider'    => $mt_chosen_provider,
 				'deepseek_model'   => isset( $post['deepseek_model'] ) ? trim( sanitize_text_field( $post['deepseek_model'] ) ) : 'deepseek-chat',
 				'daily_char_limit' => isset( $post['daily_char_limit'] ) ? max( 0, (int) $post['daily_char_limit'] ) : 200000,
-				'auto_on_visit'    => empty( $post['auto_on_visit'] ) ? 0 : 1,
+				// The row is hidden (handed over to PRO) when the PRO plugin is
+				// active, so its posted state must not clobber the stored value.
+				'auto_on_visit'    => defined( 'MTP_VERSION' ) ? ( isset( $current['auto_on_visit'] ) ? (int) $current['auto_on_visit'] : 0 ) : ( empty( $post['auto_on_visit'] ) ? 0 : 1 ),
 			);
 			// Keys are write-only: an empty field keeps the stored key, "Remove saved key" clears it.
 			foreach ( array( 'deepl_key', 'google_key', 'deepseek_key' ) as $mt_key_field ) {

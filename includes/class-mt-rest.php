@@ -126,6 +126,16 @@ class MLOUNTR_REST {
 
 		register_rest_route(
 			self::NS,
+			'/block-delete',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'delete_block' ),
+				'permission_callback' => $auth,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/block-purge',
 			array(
 				'methods'             => 'POST',
@@ -773,7 +783,26 @@ class MLOUNTR_REST {
 		}
 
 		$texts = array_values( array_unique( array_map( 'strval', array_slice( $texts, 0, 50 ) ) ) );
-		$map   = self::provider_translate( $texts, $lang );
+		$texts = array_values(
+			array_filter(
+				$texts,
+				function ( $t ) {
+					return '' !== trim( $t ) && ! MLOUNTR_Store::looks_like_markup( $t ) && ! MLOUNTR_Store::looks_like_code_blob( $t );
+				}
+			)
+		);
+		if ( ! $texts ) {
+			return new WP_Error( 'mlountr_nothing', __( 'Nothing translatable in this batch.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+		$map = self::provider_translate( $texts, $lang );
+		if ( is_array( $map ) ) {
+			$map = array_filter(
+				$map,
+				function ( $v ) {
+					return is_string( $v ) && '' !== trim( $v );
+				}
+			);
+		}
 
 		if ( ! is_array( $map ) || ! $map ) {
 			return new WP_Error( 'mlountr_no_provider', __( 'No translation provider configured or provider failed.', 'mloun-translate' ), array( 'status' => 400 ) );
@@ -1084,6 +1113,31 @@ class MLOUNTR_REST {
 	}
 
 	/**
+	 * POST /block-delete — drop one paragraph translation for a language.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function delete_block( WP_REST_Request $req ) {
+		$lang = sanitize_text_field( (string) $req->get_param( 'lang' ) );
+		$text = (string) $req->get_param( 'text' );
+
+		if ( ! self::valid_lang( $lang ) ) {
+			return new WP_Error( 'mlountr_bad_lang', __( 'Unknown language.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+		if ( '' === MLOUNTR_Store::normalize( $text ) ) {
+			return new WP_Error( 'mlountr_empty_source', __( 'Empty source string.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'deleted' => MLOUNTR_Store::block_delete( $lang, $text ),
+			)
+		);
+	}
+
+	/**
 	 * POST /block-purge — drop every paragraph translation for a language.
 	 *
 	 * @param WP_REST_Request $req Request.
@@ -1374,7 +1428,117 @@ class MLOUNTR_REST {
 	 * @param string   $lang  Target language.
 	 * @return array<string,string>
 	 */
+	/**
+	 * Glossary terms ordered longest first, so a short term cannot eat a
+	 * longer one that contains it.
+	 *
+	 * @param array $terms source => target.
+	 * @return array
+	 */
+	private static function ordered_terms( array $terms ) {
+		$keys = array_keys( $terms );
+		usort(
+			$keys,
+			function ( $a, $b ) {
+				return strlen( (string) $b ) - strlen( (string) $a );
+			}
+		);
+		$out = array();
+		foreach ( $keys as $k ) {
+			$out[ (string) $k ] = (string) $terms[ $k ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Replace glossary terms with stable tokens before calling the provider.
+	 *
+	 * @param string $text  Text.
+	 * @param array  $terms source => target.
+	 * @param array  $used  Token => target.
+	 * @return string
+	 */
+	private static function protect_terms( $text, array $terms, array &$used ) {
+		$i = 0;
+		foreach ( self::ordered_terms( $terms ) as $src => $tgt ) {
+			$token = '[[MT' . $i . ']]';
+			if ( '' !== $src && false !== stripos( $text, $src ) ) {
+				$text         = str_ireplace( $src, $token, $text );
+				$used[ $token ] = $tgt;
+			}
+			$i++;
+		}
+		return $text;
+	}
+
+	/**
+	 * Put the configured glossary target back where a token was translated.
+	 *
+	 * @param string $text  Translated text.
+	 * @param array  $terms source => target.
+	 * @return string
+	 */
+	private static function restore_terms( $text, array $terms ) {
+		$i = 0;
+		foreach ( self::ordered_terms( $terms ) as $src => $tgt ) {
+			$token = '[[MT' . $i . ']]';
+			if ( false !== stripos( $text, $token ) ) {
+				$text = str_ireplace( $token, $tgt, $text );
+			}
+			$text = preg_replace( '/\[\[\s*MT\s*' . $i . '\s*\]\]/i', $tgt, $text );
+			$i++;
+		}
+		return $text;
+	}
+
 	private static function provider_translate( array $texts, $lang ) {
+		// Locked glossary terms inside longer sentences: swap them for tokens so
+		// the provider cannot translate them, then restore the configured target.
+		$terms = (array) apply_filters( 'mlountr_locked_terms', array(), $lang );
+		if ( $terms ) {
+			$sent = array();
+			$used = array();
+			foreach ( $texts as $t ) {
+				$sent[] = self::protect_terms( (string) $t, $terms, $used );
+			}
+			if ( $sent !== $texts ) {
+				$out = self::provider_translate( $sent, $lang );
+				if ( ! is_array( $out ) ) {
+					return $out;
+				}
+				$map = array();
+				foreach ( $texts as $i => $orig ) {
+					$key = isset( $sent[ $i ] ) ? $sent[ $i ] : $orig;
+					if ( isset( $out[ $key ] ) ) {
+						$map[ (string) $orig ] = self::restore_terms( (string) $out[ $key ], $terms );
+					}
+				}
+				return $map;
+			}
+		}
+		// Locked glossary terms (PRO) come back verbatim and are never sent to
+		// the provider; only the remaining strings cost a request.
+		$locked = (array) apply_filters( 'mlountr_protected_translations', array(), $texts, $lang );
+		if ( $locked ) {
+			$free = array();
+			foreach ( $texts as $t ) {
+				if ( ! isset( $locked[ $t ] ) ) {
+					$free[] = $t;
+				}
+			}
+			if ( ! $free ) {
+				return $locked;
+			}
+			$map = self::provider_translate( $free, $lang );
+			if ( is_array( $map ) ) {
+				foreach ( $texts as $t ) {
+					if ( isset( $locked[ $t ] ) && ! isset( $map[ $t ] ) ) {
+						$map[ $t ] = $locked[ $t ];
+					}
+				}
+			}
+			return $map;
+		}
 		$provider          = (string) apply_filters( 'mlountr_provider', MLOUNTR_Languages::get( 'auto_provider' ), $lang );
 		self::$last_error  = '';
 

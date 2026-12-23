@@ -846,3 +846,19 @@ body.mt-editing .mt-hover {
 .mt-panel-head { cursor: move; touch-action: none; }
 .mt-panel-head .mt-x { cursor: pointer; }
 body.mt-dragging, body.mt-dragging * { user-select: none !important; cursor: move !important; }
+
+/* Split / full segment editor, rich translation field (0.99.231) */
+.mt-mode-tabs { display:flex; gap:6px; margin:0 0 10px; }
+.mt-mode-tabs .mt-btn.is-on { background:#0e91e3; color:#fff; border-color:#0e91e3; }
+.mt-rich-bar { display:flex; gap:4px; flex-wrap:wrap; margin:0 0 6px; }
+.mt-rich-edit { min-height:96px; max-height:260px; overflow:auto; padding:8px 10px; border:1px solid #dcdcde; border-radius:4px; background:#fff; line-height:1.5; }
+.mt-rich-edit:focus { outline:2px solid #0e91e3; outline-offset:-1px; }
+.mt-rich-edit strong, .mt-rich-edit b { font-weight:700; }
+.mt-rich-edit a { color:#0e91e3; text-decoration:underline; }
+.mt-seg-note { margin:0 0 10px; padding:8px 10px; border-left:3px solid #f06b03; background:#fff7ee; border-radius:3px; font-size:12px; }
+.mt-seg-note p { margin:0 0 6px; }
+.mt-seg-list { display:flex; flex-direction:column; gap:8px; max-height:320px; overflow:auto; }
+.mt-seg-row { display:grid; grid-template-columns:1fr; gap:4px; padding:8px; border:1px solid #e5e7eb; border-radius:4px; background:#fafafa; }
+.mt-seg-src { font-size:11px; color:#646970; word-break:break-word; }
+.mt-seg-row textarea { width:100%; }
+.mt-rich-edit, .mt-rich-edit p, .mt-rich-edit div, .mt-rich-edit span, .mt-rich-edit strong, .mt-rich-edit b, .mt-rich-edit em, .mt-rich-edit i, .mt-rich-edit a { color: #1d2327; }

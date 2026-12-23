@@ -45,6 +45,13 @@ class MLOUNTR_Auto {
 	 * @return bool
 	 */
 	public static function enabled() {
+		// Superseded by PRO instant translation while the PRO plugin is active:
+		// its own "Who triggers it" setting (Nobody / Editors / Every visitor)
+		// governs instead. The stored checkbox value is kept untouched, so
+		// deactivating PRO restores the previous free behaviour.
+		if ( defined( 'MTP_VERSION' ) ) {
+			return false;
+		}
 		return ! empty( MLOUNTR_Languages::get( 'auto_on_visit' ) );
 	}
 

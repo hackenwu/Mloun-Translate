@@ -288,6 +288,35 @@ function toast( msg, kind ) {
 		return null;
 	}
 
+	/**
+	 * Match a block by its visible (already translated) text. Without this,
+	 * hovering the paragraph itself (pencil) found no entry and fell through
+	 * to a fragment panel that showed the Arabic text as the source.
+	 */
+	function findBlockByVisible( text ) {
+		var want = norm( text );
+		if ( ! want ) {
+			return null;
+		}
+		var list = DATA.blocks || [];
+		var best = null;
+		for ( var i = 0; i < list.length; i++ ) {
+			var b = list[ i ];
+			if ( ! b ) { continue; }
+			var cands = [ b.cur || '', b.t || '' ];
+			for ( var k = 0; k < cands.length; k++ ) {
+				var plain = norm( String( cands[ k ] ).replace( /<[^>]*>/g, ' ' ) );
+				if ( plain && plain === want ) {
+					if ( ! best || blockScore( b ) < blockScore( best ) ) {
+						best = b;
+					}
+					break;
+				}
+			}
+		}
+		return best;
+	}
+
 	function currentValue( entry ) {
 		if ( ! entry || ! entry.tr ) {
 			return '';
@@ -1152,6 +1181,9 @@ function toast( msg, kind ) {
 				if ( ! b ) {
 					b = findBlockExact( host.textContent );
 				}
+				if ( ! b ) {
+					b = findBlockByVisible( host.textContent || '' );
+				}
 				if ( ! b && qualifiesAsParagraph( host, srcAttr ) ) {
 					b = findBlock( entry );
 				}
@@ -1273,6 +1305,8 @@ function toast( msg, kind ) {
 		var box = document.getElementById( 'mt-fields' );
 		box.innerHTML = '';
 
+		box.appendChild( blockModeTabs( b, entry, el, 'full' ) );
+
 		var wrap = document.createElement( 'div' );
 		wrap.className = 'mt-field is-current';
 
@@ -1280,15 +1314,54 @@ function toast( msg, kind ) {
 		label.className = 'mt-field-lang';
 		label.textContent = b.rich ? T('fullLabel') : T('translation');
 
-		var ta = document.createElement( 'textarea' );
-		ta.id = 'mt-block-ta';
-		ta.rows = b.rich ? 6 : 4;
-		ta.spellcheck = false;
-		ta.value = b.t || b.cur || '';
-		ta.placeholder = b.rich ? T('fullPhRich') : T('fullPh');
-
-		wrap.appendChild( label );
-		wrap.appendChild( ta );
+		var ta;
+		if ( b.rich ) {
+			// WYSIWYG: bold/links stay formatted instead of exposing raw tags.
+			var rbar = document.createElement( 'div' );
+			rbar.className = 'mt-rich-bar';
+			[ [ 'B', 'bold' ], [ 'I', 'italic' ], [ T('richLink'), 'link' ], [ T('richClear'), 'removeFormat' ] ].forEach( function ( spec ) {
+				var rb = document.createElement( 'button' );
+				rb.type = 'button';
+				rb.className = 'mt-btn mt-btn-sm';
+				rb.textContent = spec[ 0 ];
+				rb.addEventListener( 'mousedown', function ( e ) {
+					e.preventDefault();
+				} );
+				rb.addEventListener( 'click', function () {
+					if ( 'link' === spec[ 1 ] ) {
+						var href = window.prompt( T('richLinkPrompt'), '' );
+						if ( null === href ) { return; }
+						if ( '' === String( href ).trim() ) {
+							document.execCommand( 'unlink', false, null );
+						} else {
+							document.execCommand( 'createLink', false, String( href ).trim() );
+						}
+						return;
+					}
+					document.execCommand( spec[ 1 ], false, null );
+					ta.focus();
+				} );
+				rbar.appendChild( rb );
+			} );
+			ta = document.createElement( 'div' );
+			ta.id = 'mt-block-ta';
+			ta.className = 'mt-rich-edit';
+			ta.contentEditable = 'true';
+			ta.spellcheck = false;
+			ta.innerHTML = String( b.t || b.cur || '' );
+			wrap.appendChild( label );
+			wrap.appendChild( rbar );
+			wrap.appendChild( ta );
+		} else {
+			ta = document.createElement( 'textarea' );
+			ta.id = 'mt-block-ta';
+			ta.rows = 4;
+			ta.spellcheck = false;
+			ta.value = b.t || b.cur || '';
+			ta.placeholder = T('fullPh');
+			wrap.appendChild( label );
+			wrap.appendChild( ta );
+		}
 		box.appendChild( wrap );
 
 		var bar = document.createElement( 'div' );
@@ -1311,7 +1384,17 @@ function toast( msg, kind ) {
 		only.textContent = T('onlyThis');
 		only.addEventListener( 'click', function () {
 			src.classList.remove( 'is-html' );
-			openFragmentPanel( el, null, entry );
+			var targetEntry = entry;
+			if ( ! targetEntry || ! targetEntry.s || targetEntry.s === b.s ) {
+				// Hovering the paragraph itself leaves no single entry: use the
+				// first fragment entry so the panel opens with an English source.
+				var frags = blockFragments( b );
+				for ( var fi = 0; fi < frags.length; fi++ ) {
+					var fe = findEntryBySource( frags[ fi ].s );
+					if ( fe ) { targetEntry = fe; break; }
+				}
+			}
+			openFragmentPanel( el, null, targetEntry, b );
 		} );
 
 		bar.appendChild( mt );
@@ -1339,6 +1422,237 @@ function toast( msg, kind ) {
 		}, 30 );
 	}
 
+	function blockModeTabs( b, entry, el, mode ) {
+		var bar = document.createElement( 'div' );
+		bar.className = 'mt-mode-tabs';
+		[ [ 'full', T('modeFull') ], [ 'split', T('modeSplit') ] ].forEach( function ( spec ) {
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.className = 'mt-btn mt-btn-sm' + ( spec[ 0 ] === mode ? ' is-on' : '' );
+			btn.textContent = spec[ 1 ];
+			btn.addEventListener( 'click', function () {
+				if ( spec[ 0 ] === mode ) { return; }
+				if ( 'split' === spec[ 0 ] ) {
+					openBlockFragments( b, entry, el );
+				} else {
+					openBlockPanel( b, entry, el, true );
+				}
+			} );
+			bar.appendChild( btn );
+		} );
+		return bar;
+	}
+
+	function findEntryBySource( txt ) {
+		var want = norm( txt );
+		if ( ! want ) { return null; }
+		var list = DATA.entries || [];
+		for ( var i = 0; i < list.length; i++ ) {
+			if ( norm( list[ i ].s ) === want ) { return list[ i ]; }
+		}
+		return null;
+	}
+
+	function blockFragments( b ) {
+		var list = [];
+		var html = String( b.h || '' );
+		if ( ! html ) {
+			var one = norm( b.s || b.txt || '' );
+			return one ? [ { s: one } ] : [];
+		}
+		var box = document.createElement( 'div' );
+		box.innerHTML = html;
+		var walker = document.createTreeWalker( box, NodeFilter.SHOW_TEXT, {
+			acceptNode: function ( node ) {
+				var v = norm( node.nodeValue || '' );
+				if ( ! v ) { return NodeFilter.FILTER_REJECT; }
+				if ( ! /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u4E00-\u9FFF\d]/.test( v ) ) {
+					return NodeFilter.FILTER_REJECT;
+				}
+				return NodeFilter.FILTER_ACCEPT;
+			}
+		} );
+		var n;
+		while ( ( n = walker.nextNode() ) ) {
+			var s = norm( n.nodeValue );
+			if ( s ) { list.push( { s: s } ); }
+		}
+		return list;
+	}
+
+	function openBlockFragments( b, entry, el ) {
+		closeImage();
+		mtPanelGuard();
+		state.current = { block: b, entry: entry, el: el || null, mode: 'fragments' };
+
+		document.querySelectorAll( '.mt-hit.mt-active' ).forEach( function ( n ) { n.classList.remove( 'mt-active' ); } );
+		if ( el && el.classList ) { el.classList.add( 'mt-active' ); }
+
+		var src = document.getElementById( 'mt-source' );
+		src.textContent = b.s;
+		src.classList.remove( 'is-html' );
+		document.getElementById( 'mt-ctx' ).textContent = Ts('fullSegment', DATA.langName || DATA.lang) + ' · ' + T('modeSplit');
+
+		var box = document.getElementById( 'mt-fields' );
+		box.innerHTML = '';
+		box.appendChild( blockModeTabs( b, entry, el, 'split' ) );
+
+		var hasBlock = !! String( b.t || '' ).trim();
+		if ( hasBlock ) {
+			var note = document.createElement( 'div' );
+			note.className = 'mt-seg-note';
+			var p = document.createElement( 'p' );
+			p.textContent = T('segNoteBlock');
+			note.appendChild( p );
+			var use = document.createElement( 'button' );
+			use.type = 'button';
+			use.className = 'mt-btn mt-btn-sm mt-btn-primary';
+			use.textContent = T('segUseFragments');
+			use.addEventListener( 'click', function () {
+				if ( ! window.confirm( T('segConfirm') ) ) { return; }
+				use.disabled = true;
+				fetch( DATA.restUrl + 'block-delete', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': DATA.nonce },
+					body: JSON.stringify( { lang: DATA.lang, text: b.txt || b.s } )
+				} ).then( function ( r ) { return r.json(); } ).then( function ( res ) {
+					if ( res && res.ok ) {
+						toast( T('segDeleted'), 'ok' );
+						setTimeout( function () { location.reload(); }, 600 );
+					} else {
+						use.disabled = false;
+						toast( T('saveFailed').replace( '%s', ( res && res.message ) || 'HTTP' ), 'err' );
+					}
+				} ).catch( function ( e ) {
+					use.disabled = false;
+					toast( Ts('saveFailed', e.message), 'err' );
+				} );
+			} );
+			note.appendChild( use );
+			box.appendChild( note );
+		}
+
+		var frags = blockFragments( b );
+		if ( ! frags.length ) {
+			var empty = document.createElement( 'p' );
+			empty.className = 'mt-seg-note';
+			empty.textContent = T('segNoFrags');
+			box.appendChild( empty );
+			document.getElementById( 'mt-panel' ).hidden = false;
+			return;
+		}
+
+		var list = document.createElement( 'div' );
+		list.className = 'mt-seg-list';
+		frags.forEach( function ( f, idx ) {
+			var row = document.createElement( 'div' );
+			row.className = 'mt-seg-row';
+			var head = document.createElement( 'div' );
+			head.className = 'mt-seg-src';
+			head.textContent = f.s;
+			var ta = document.createElement( 'textarea' );
+			ta.rows = 2;
+			ta.spellcheck = false;
+			ta.className = 'mt-seg-ta';
+			ta.dataset.idx = String( idx );
+			var e = findEntryBySource( f.s );
+			ta.value = ( e && ( ( e.tr && e.tr[ DATA.lang ] ) || e.t ) ) || '';
+			var mtb = document.createElement( 'button' );
+			mtb.type = 'button';
+			mtb.className = 'mt-btn mt-btn-sm';
+			mtb.textContent = T('machineTranslate');
+			mtb.addEventListener( 'click', function () {
+				mtb.disabled = true;
+				fetch( DATA.restUrl + 'auto-translate', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': DATA.nonce },
+					body: JSON.stringify( { lang: DATA.lang, texts: [ f.s ], save: false } )
+				} ).then( function ( r ) { return r.json(); } ).then( function ( res ) {
+					var got = res && res.map ? res.map[ f.s ] : '';
+					if ( got ) {
+						ta.value = got;
+					} else {
+						toast( T('mtFailed'), 'err' );
+					}
+				} ).catch( function ( e ) {
+					toast( Ts('saveFailed', e.message), 'err' );
+				} ).then( function () {
+					mtb.disabled = false;
+				} );
+			} );
+			row.appendChild( head );
+			row.appendChild( ta );
+			row.appendChild( mtb );
+			list.appendChild( row );
+		} );
+		box.appendChild( list );
+
+		var bar = document.createElement( 'div' );
+		bar.className = 'mt-block-bar';
+		var save = document.createElement( 'button' );
+		save.type = 'button';
+		save.className = 'mt-btn mt-btn-primary';
+		save.textContent = T('segSave');
+		save.addEventListener( 'click', function () {
+			saveBlockFragments( b, list, entry, el, save );
+		} );
+		var back = document.createElement( 'button' );
+		back.type = 'button';
+		back.className = 'mt-btn mt-btn-ghost';
+		back.textContent = T('segBackFull');
+		back.addEventListener( 'click', function () {
+			openBlockPanel( b, entry, el, true );
+		} );
+		bar.appendChild( save );
+		bar.appendChild( back );
+		box.appendChild( bar );
+
+		document.getElementById( 'mt-panel' ).hidden = false;
+	}
+
+	function saveBlockFragments( b, list, entry, el, btn ) {
+		var frags = blockFragments( b );
+		var jobs = [];
+		[].forEach.call( list.querySelectorAll( '.mt-seg-ta' ), function ( ta ) {
+			var f = frags[ parseInt( ta.dataset.idx, 10 ) ];
+			if ( f && String( ta.value || '' ).trim() ) { jobs.push( { s: f.s, v: ta.value } ); }
+		} );
+		if ( ! jobs.length ) { return; }
+		btn.disabled = true;
+		var chain = Promise.resolve();
+		Promise.all( jobs.map( function ( job ) {
+			return fetch( DATA.restUrl + 'multi', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': DATA.nonce },
+				body: JSON.stringify( { source: job.s, context: 'content', translations: ( function () { var o = {}; o[ DATA.lang ] = job.v; return o; } )() } )
+			} ).then( function ( r ) { return r.json(); } ).then( function ( res ) {
+				if ( res && false !== res.ok ) {
+					var e = findEntryBySource( job.s );
+					if ( e ) {
+						e.tr = e.tr || {};
+						e.tr[ DATA.lang ] = job.v;
+						e.t = job.v;
+					} else {
+						var ne = { s: job.s, t: job.v, tr: ( function () { var o = {}; o[ DATA.lang ] = job.v; return o; } )(), c: 'content' };
+						DATA.entries.push( ne );
+					}
+				}
+			} );
+		} ) ).then( function () {
+			btn.disabled = false;
+			toast( T('segSaved'), 'ok' );
+			closePanel();
+			setTimeout( function () { location.reload(); }, 700 );
+		} ).catch( function ( e ) {
+			btn.disabled = false;
+			if ( window.console ) { console.log( e ); }
+			toast( Ts('saveFailed', e.message || 'error' ), 'err' );
+		} );
+	}
+
 	function blockAuto( b, ta, btn ) {
 		btn.disabled = true;
 		btn.textContent = T('translating');
@@ -1356,7 +1670,11 @@ function toast( msg, kind ) {
 				return j;
 			} );
 		} ).then( function ( res ) {
-			ta.value = res.html || '';
+			if ( ta.isContentEditable ) {
+				ta.innerHTML = res.html || '';
+			} else {
+				ta.value = res.html || '';
+			}
 			btn.textContent = T('mtFull');
 			btn.disabled = false;
 			toast( res.tagWarn ? T('mtDoneCheck') : T('mtDone'), res.tagWarn ? 'err' : 'ok' );
@@ -1373,16 +1691,19 @@ function toast( msg, kind ) {
 		if ( ! b || ! ta ) {
 			return;
 		}
+		var val = ta.isContentEditable ? String( ta.innerHTML || '' ) : String( ta.value || '' );
+		var plain = val.replace( /<[^>]*>/g, '' ).replace( /&nbsp;/g, ' ' );
 
 		fetch( DATA.restUrl + 'block', {
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': DATA.nonce },
-			body: JSON.stringify( { text: b.txt || '', html: b.full || b.s, lang: DATA.lang, translated: ( b.pre || '' ) + ta.value } )
+			body: JSON.stringify( { text: b.txt || '', html: b.full || b.s, lang: DATA.lang, translated: ( b.pre || '' ) + val } )
 		} ).then( function ( r ) {
 			return r.json();
 		} ).then( function ( res ) {
-			var empty = ! String( ta.value || '' ).trim();
+			var empty = ! String( plain || '' ).trim();
+			b.t = empty ? '' : val;
 
 			// Patch the page in place: no reload, no re-request, no flash.
 			var host = state.current && state.current.el
@@ -1390,7 +1711,7 @@ function toast( msg, kind ) {
 				: null;
 
 			if ( host ) {
-				var html = empty ? String( b.full || b.s || '' ) : String( ta.value || '' );
+				var html = empty ? String( b.full || b.s || '' ) : val;
 				if ( html.indexOf( '<' ) > -1 ) {
 					var box  = document.createElement( 'div' );
 					box.innerHTML = html;
@@ -1449,8 +1770,14 @@ function toast( msg, kind ) {
 		closeImage();
 		mtPanelGuard();
 		entry = entry || {};
-		if ( typeof entry.s === 'undefined' ) {
-			entry.s = ( el.getAttribute && el.getAttribute( 'data-mt-src' ) ) || norm( el.textContent ) || '';
+		if ( entry.s ) {
+			var mappedSrc = lookup( entry.s );
+			if ( mappedSrc ) { entry = mappedSrc; }
+		}
+		if ( typeof entry.s === 'undefined' || ! entry.s ) {
+			var visSrc = ( el.getAttribute && el.getAttribute( 'data-mt-src' ) ) || norm( el.textContent ) || '';
+			var mappedVis = lookup( visSrc );
+			if ( mappedVis ) { entry = mappedVis; } else { entry.s = visSrc; }
 		}
 		state.current = { el: el, attr: attr, entry: entry };
 
@@ -2178,13 +2505,9 @@ function toast( msg, kind ) {
 					if ( srcAttr ) {
 						entry = { s: srcAttr, t: '', tr: {}, c: 'title' };
 					} else if ( visible ) {
-						for ( var i = 0; i < list.length; i++ ) {
-							var tr = currentValue( list[ i ] );
-							if ( tr && norm( tr ) === visible && norm( list[ i ].s ) !== visible ) {
-								entry = list[ i ];
-								break;
-							}
-						}
+						entry = lookup( visible );
+						// Whole paragraph visible text has no single entry: let
+						// openPanel resolve the block by its translated text.
 					}
 					openPanel( t, null, entry );
 				}
@@ -2392,7 +2715,7 @@ function toast( msg, kind ) {
 						if ( ! n ) {
 							patchDom();
 							progressBar(
-								Ts('batchEmpty', totalPending),
+								res && res.message ? Ts('mtFailedPrefix', res.message) : Ts('batchEmpty', totalPending),
 								T('close'),
 								progressDone
 							);

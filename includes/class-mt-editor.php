@@ -285,6 +285,19 @@ class MLOUNTR_Editor {
 			'editTranslation'  => __( 'Edit translation', 'mloun-translate' ),
 			'cantOpen'         => __( 'Could not open the editor for this element', 'mloun-translate' ),
 			'emptySource'      => __( 'Source text is empty — nothing to save', 'mloun-translate' ),
+			'modeFull'         => __( 'Full segment', 'mloun-translate' ),
+			'modeSplit'        => __( 'Split into fragments', 'mloun-translate' ),
+			'segNoteBlock'     => __( 'A full-segment translation is active and takes priority. Save the fragments you need below, then choose “Use fragment translations” to show them on the page.', 'mloun-translate' ),
+			'segUseFragments'  => __( 'Use fragment translations', 'mloun-translate' ),
+			'segBackFull'      => __( 'Back to full segment', 'mloun-translate' ),
+			'segSave'          => __( 'Save fragments', 'mloun-translate' ),
+			'segSaved'         => __( 'Fragments saved — reloading', 'mloun-translate' ),
+			'segDeleted'       => __( 'Full-segment translation removed — showing fragment translations', 'mloun-translate' ),
+			'segNoFrags'       => __( 'No editable text fragments found in this paragraph', 'mloun-translate' ),
+			'segConfirm'       => __( 'Remove this paragraph\'s full-segment translation so fragment translations are shown?', 'mloun-translate' ),
+			'richLink'         => __( 'Link', 'mloun-translate' ),
+			'richClear'        => __( 'Clear formatting', 'mloun-translate' ),
+			'richLinkPrompt'   => __( 'Link URL (empty removes the link):', 'mloun-translate' ),
 		);
 	}
 
@@ -305,9 +318,16 @@ class MLOUNTR_Editor {
 		$maps    = array();
 		foreach ( $targets as $code ) {
 			$maps[ $code ] = MLOUNTR_Store::map( $code );
+			// Let PRO glossary / review filters seed protected terms so they are
+			// not listed as pending (and never sent to machine translation).
+			$maps[ $code ] = (array) apply_filters( 'mlountr_dictionary', $maps[ $code ], $code );
 		}
 		$entries = array();
 		foreach ( $seen as $source => $row ) {
+			// Never list HTML markup or JS/JSON blobs as translatable copy.
+			if ( MLOUNTR_Store::looks_like_markup( $source ) || MLOUNTR_Store::looks_like_code_blob( $source ) ) {
+				continue;
+			}
 			$hash = MLOUNTR_Store::hash( $source );
 			$tr   = array();
 			foreach ( $targets as $code ) {

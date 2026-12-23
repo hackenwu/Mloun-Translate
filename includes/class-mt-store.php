@@ -113,6 +113,126 @@ class MLOUNTR_Store {
 	}
 
 	/**
+	 * Does this source start with an HTML tag (raw markup, never a string)?
+	 *
+	 * @param string $text Source text.
+	 * @return bool
+	 */
+	public static function looks_like_markup( $text ) {
+		return (bool) preg_match( '/^\s*<\s*[a-z!\/]/i', (string) $text );
+	}
+
+	/**
+	 * Regex matching the script of a target language, empty for Latin ones.
+	 *
+	 * @param string $lang Language code.
+	 * @return string
+	 */
+	public static function target_script_regex( $lang ) {
+		$lang = strtolower( substr( (string) $lang, 0, 3 ) );
+		$map  = array(
+			'zh'  => '[\x{4e00}-\x{9fff}\x{3040}-\x{30ff}\x{ac00}-\x{d7af}]',
+			'ja'  => '[\x{4e00}-\x{9fff}\x{3040}-\x{30ff}]',
+			'ko'  => '[\x{ac00}-\x{d7af}]',
+			'ar'  => '[\x{0600}-\x{06ff}]',
+			'fa'  => '[\x{0600}-\x{06ff}]',
+			'ur'  => '[\x{0600}-\x{06ff}]',
+			'ps'  => '[\x{0600}-\x{06ff}]',
+			'sd'  => '[\x{0600}-\x{06ff}]',
+			'ckb' => '[\x{0600}-\x{06ff}]',
+			'he'  => '[\x{0590}-\x{05ff}]',
+			'iw'  => '[\x{0590}-\x{05ff}]',
+			'yi'  => '[\x{0590}-\x{05ff}]',
+			'el'  => '[\x{0370}-\x{03ff}]',
+			'ru'  => '[\x{0400}-\x{04ff}]',
+			'uk'  => '[\x{0400}-\x{04ff}]',
+			'be'  => '[\x{0400}-\x{04ff}]',
+			'bg'  => '[\x{0400}-\x{04ff}]',
+			'sr'  => '[\x{0400}-\x{04ff}]',
+			'kk'  => '[\x{0400}-\x{04ff}]',
+			'mk'  => '[\x{0400}-\x{04ff}]',
+			'th'  => '[\x{0e00}-\x{0e7f}]',
+			'hi'  => '[\x{0900}-\x{097f}]',
+			'mr'  => '[\x{0900}-\x{097f}]',
+			'ne'  => '[\x{0900}-\x{097f}]',
+		);
+		$key = substr( $lang, 0, 2 );
+		return isset( $map[ $key ] ) ? $map[ $key ] : ( isset( $map[ $lang ] ) ? $map[ $lang ] : '' );
+	}
+
+	/**
+	 * Is this text already written in the target language's script?
+	 *
+	 * @param string $text Text.
+	 * @param string $lang Target language.
+	 * @return bool
+	 */
+	public static function looks_target_script( $text, $lang ) {
+		$lang = (string) $lang;
+		if ( '' === $lang || ( class_exists( 'MLOUNTR_Languages' ) && MLOUNTR_Languages::is_default( $lang ) ) ) {
+			return false;
+		}
+		$re = self::target_script_regex( $lang );
+		if ( '' === $re ) {
+			return false;
+		}
+		if ( ! preg_match( '/' . $re . '/u', (string) $text ) ) {
+			return false;
+		}
+		$letters = (int) preg_match_all( '/\p{L}/u', (string) $text );
+		$target  = (int) preg_match_all( '/' . $re . '/u', (string) $text );
+		return $letters > 0 && ( $target / $letters ) > 0.3;
+	}
+
+	/**
+	 * Inline JavaScript / JSON blobs (Elementor config, escaped unicode data)
+	 * that leaked into the page as text. Never translatable copy.
+	 *
+	 * @param string $text Source text.
+	 * @return bool
+	 */
+	public static function looks_like_code_blob( $text ) {
+		$t = (string) $text;
+		if ( preg_match( '/\\\\u[0-9a-fA-F]{4}/', $t ) ) {
+			return true; // JSON-escaped unicode (\u0647\u0646\u0627...).
+		}
+		if ( preg_match( '/\bvar\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=\s*[\{\[]/', $t ) ) {
+			return true;
+		}
+		if ( preg_match( '/\bfunction\s*\(|=>\s*\{/', $t ) ) {
+			return true;
+		}
+		$len = strlen( $t );
+		if ( $len >= 120 ) {
+			$punct = preg_match_all( '#["\'\{\}\[\]:;,=\\\\/]#', $t );
+			if ( $punct / $len > 0.15 ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Product models, SKUs, grades and technical codes (XL-FZ014, 6063-T5,
+	 * IP65, 380V) are identifiers or units: they must never be translated.
+	 * Only ASCII, no spaces, has both a letter and a digit, no lowercase.
+	 *
+	 * @param string $text Source text.
+	 * @return bool
+	 */
+	public static function looks_like_code( $text ) {
+		$t = trim( (string) $text );
+		$len = strlen( $t );
+		if ( $len < 4 || $len > 40 ) {
+			return false;
+		}
+		if ( ! preg_match( '/^[A-Z0-9][A-Z0-9._\/-]*$/', $t ) ) {
+			return false;
+		}
+		return (bool) preg_match( '/[0-9]/', $t ) && (bool) preg_match( '/[A-Z]/', $t );
+	}
+
+	/**
 	 * Normalized translation → source map.
 	 *
 	 * Used to put rendered strings back into the source language (free: JSON-LD
@@ -195,6 +315,9 @@ class MLOUNTR_Store {
 		}
 
 		$source     = self::normalize( $source );
+		if ( self::looks_like_markup( $source ) || self::looks_like_code( $source ) || self::looks_like_code_blob( $source ) || self::looks_target_script( $source, $lang ) ) {
+			return false; // Raw HTML, model/SKU codes, JS blobs and translated text are never sources.
+		}
 		$translated = (string) $translated;
 		$status     = $translated === '' ? 0 : (int) $status;
 		$hash       = self::hash( $source );
@@ -546,6 +669,9 @@ class MLOUNTR_Store {
 		if ( class_exists( 'MLOUNTR_Languages' ) && $lang === MLOUNTR_Languages::default_code() ) {
 			return false;
 		}
+		if ( self::looks_target_script( (string) $text, $lang ) ) {
+			return false; // A translated paragraph is never a source block.
+		}
 
 		$table = self::table();
 		$hash  = md5( 'block:' . $text );
@@ -616,10 +742,90 @@ class MLOUNTR_Store {
 			'gettext' => (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$base} AND context LIKE %s", $lang, 'gettext:%' ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			),
+			'html'    => (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$base} AND TRIM(source) LIKE %s", $lang, '<%' ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			),
+			'code'    => (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE lang = %s AND CHAR_LENGTH(source) BETWEEN 4 AND 40 AND BINARY source REGEXP %s AND BINARY source REGEXP %s AND BINARY source REGEXP %s", $lang, '^[A-Z0-9][A-Z0-9._/-]*$', '[0-9]', '[A-Z]' ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			),
+			'js'      => count( self::code_blob_ids( $lang ) ),
+			'target'  => count( self::target_source_ids( $lang ) ),
 			'long'    => (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$base} AND CHAR_LENGTH(source) > 300", $lang ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			),
 		);
+	}
+
+	/**
+	 * Delete one paragraph translation (context = block).
+	 *
+	 * @param string $lang Language.
+	 * @param string $text Source plain text (the block key).
+	 * @return int Rows deleted.
+	 */
+	public static function block_delete( $lang, $text ) {
+		global $wpdb;
+		$text = (string) $text;
+		if ( '' === trim( $text ) ) {
+			return 0;
+		}
+		$table = self::table();
+		$hash  = md5( 'block:' . $text );
+		wp_cache_delete( 'mlountr_blk_' . $lang . '_' . $hash, 'mloun_translate' );
+		$n = $wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$table,
+			array(
+				'hash'    => $hash,
+				'lang'    => $lang,
+				'context' => 'block',
+			)
+		);
+		if ( $n ) {
+			self::flush( $lang );
+		}
+		return (int) $n;
+	}
+
+	/**
+	 * Row ids in a language whose stored "source" is actually target-language text.
+	 *
+	 * @param string $lang Language.
+	 * @return int[]
+	 */
+	private static function target_source_ids( $lang ) {
+		global $wpdb;
+		$table = self::table();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, source FROM {$table} WHERE lang = %s", $lang ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		$ids   = array();
+		if ( $rows ) {
+			foreach ( $rows as $row ) {
+				if ( self::looks_target_script( (string) $row['source'], $lang ) ) {
+					$ids[] = (int) $row['id'];
+				}
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Row ids in a language whose source is a JavaScript/JSON blob.
+	 *
+	 * @param string $lang Language.
+	 * @return int[]
+	 */
+	private static function code_blob_ids( $lang ) {
+		global $wpdb;
+		$table = self::table();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, source FROM {$table} WHERE lang = %s", $lang ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		$ids   = array();
+		if ( $rows ) {
+			foreach ( $rows as $row ) {
+				if ( self::looks_like_code_blob( (string) $row['source'] ) ) {
+					$ids[] = (int) $row['id'];
+				}
+			}
+		}
+		return $ids;
 	}
 
 	/**
@@ -636,6 +842,29 @@ class MLOUNTR_Store {
 
 		if ( 'gettext' === $scope ) {
 			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND context LIKE %s", $lang, 'gettext:%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} elseif ( 'html' === $scope ) {
+			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND TRIM(source) LIKE %s", $lang, '<%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} elseif ( 'target' === $scope ) {
+			$ids     = self::target_source_ids( $lang );
+			$deleted = 0;
+			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
+				$in = implode( ',', array_map( 'intval', $chunk ) );
+				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+			}
+			self::flush( $lang );
+			return $deleted;
+		} elseif ( 'js' === $scope ) {
+			$ids = self::code_blob_ids( $lang );
+			$deleted = 0;
+			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
+				$in = implode( ',', array_map( 'intval', $chunk ) );
+				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+			}
+			self::flush( $lang );
+			return $deleted;
+		} elseif ( 'code' === $scope ) {
+			// Case-sensitive ASCII code pattern (MySQL/MariaDB REGEXP on binary string).
+			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE lang = %s AND CHAR_LENGTH(source) BETWEEN 4 AND 40 AND BINARY source REGEXP %s AND BINARY source REGEXP %s AND BINARY source REGEXP %s", $lang, '^[A-Z0-9][A-Z0-9._/-]*$', '[0-9]', '[A-Z]' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'long' === $scope ) {
 			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND CHAR_LENGTH(source) > 300", $lang ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} else {
