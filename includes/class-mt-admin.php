@@ -457,6 +457,13 @@ class MLOUNTR_Admin {
 								headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': MT.nonce },
 								body: JSON.stringify( { lang: btn.getAttribute( 'data-lang' ), limit: 20, context: scope.value } )
 							} ).then( function ( r ) { return r.json(); } ).then( function ( r ) {
+								if ( r && r.code && r.message ) {
+									// WP_Error shape — e.g. the daily quota is used up.
+									// Surface the real reason instead of a fake "remaining 0".
+									btn.disabled = false; stop.style.display = 'none';
+									out.textContent = r.message;
+									return;
+								}
 								var d = ( r && r.data ) ? r.data : r;
 								runDone += ( d && d.translated ) ? d.translated : 0;
 								out.textContent = 'Translated ' + runDone + ' | remaining ' + ( ( d && d.remaining ) || 0 );
