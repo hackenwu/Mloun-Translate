@@ -37,7 +37,24 @@ class MLOUNTR_Scan {
 	 * Hook.
 	 */
 	public static function init() {
-		// Nothing at boot; the REST endpoints call in.
+		// The crawler reads default-language pages, where the translator would
+		// otherwise consider itself inactive and collect nothing. Scan requests
+		// must run the full text-node pipeline so new source strings (misses)
+		// are discovered.
+		add_filter( 'mlountr_should_translate', array( __CLASS__, 'activate_during_scan' ) );
+	}
+
+	/**
+	 * Keep the pipeline running while the crawler reads a page.
+	 *
+	 * @param bool $should Whether the pipeline should run.
+	 * @return bool
+	 */
+	public static function activate_during_scan( $should ) {
+		if ( $should ) {
+			return $should;
+		}
+		return self::active() ? true : $should;
 	}
 
 	/**
@@ -167,12 +184,14 @@ class MLOUNTR_Scan {
 			return true;
 		}
 
-		// 2) Known msgstr of a loaded .mo file = it is already translated output.
+		// 2) A text that is already a stored translation (in ANY language) is
+		// translated output — theme .mo strings render exactly like this on
+		// translated pages — so it must never become a source.
 		if ( '' !== $lang ) {
 			global $wpdb;
 			$table = MLOUNTR_Store::table();
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$hit = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE lang = %s AND translated = %s LIMIT 1", $lang, $text ) );
+			$hit = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE translated = %s AND translated <> '' LIMIT 1", $text ) );
 			if ( $hit ) {
 				return true;
 			}
@@ -182,18 +201,21 @@ class MLOUNTR_Scan {
 	}
 
 	public static function visit( $url, $type = '', $lang = '' ) {
-		if ( '' !== $lang && $lang !== MLOUNTR_Languages::default_code() ) {
-			$home = home_url( '/' );
-			if ( 0 === strpos( $url, $home ) && 0 !== strpos( $url, $home . $lang . '/' ) ) {
-				$url = $home . $lang . '/' . substr( $url, strlen( $home ) );
-			}
-		}
+		// Always read the default-language page: real source strings only live
+		// there. Crawling an /xx/ URL would record .mo-translated theme strings
+		// ("Leer más", Spanish month names…) as sources.
+		$url = self::strip_prefix( $url );
 		$token = get_transient( self::TOKEN );
 		if ( ! $token ) {
 			$token = self::start_token();
 		}
 		$sep = false === strpos( $url, '?' ) ? '?' : '&';
 		$target = $url . $sep . 'mt_scan=' . rawurlencode( $token );
+		if ( '' !== $lang ) {
+			// The discoveries are filed under this language even though the
+			// page itself renders the default language (see flush_misses).
+			$target .= '&mlountr_scan_lang=' . rawurlencode( $lang );
+		}
 
 		delete_transient( 'mlountr_scan_dbg' );
 		$before = self::count_total();

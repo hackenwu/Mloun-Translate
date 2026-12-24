@@ -2110,9 +2110,12 @@ class MLOUNTR_Translator {
 		// Persist discoveries right away: the editor request itself is the only
 		// moment we are certain the misses belong to this page and language.
 		if ( self::$misses && MLOUNTR_Languages::get( 'collect_miss' ) && MLOUNTR_Router::is_editor() ) {
-			$mt_lang_now = (string) MLOUNTR_Router::current();
+			$mt_scan     = MLOUNTR_Router::is_scan();
+			// Scans read the default-language page, so discoveries are filed
+			// under the scan target, not the page language.
+			$mt_lang_now = $mt_scan ? MLOUNTR_Router::scan_lang() : (string) MLOUNTR_Router::current();
 			if ( '' !== $mt_lang_now && ! MLOUNTR_Languages::is_default( $mt_lang_now ) ) {
-				$mt_kind = MLOUNTR_Router::is_scan() ? 'scan' : 'editor';
+				$mt_kind = $mt_scan ? 'scan' : 'editor';
 				$mt_sum  = 0;
 				foreach ( array_chunk( array_values( self::$misses ), 200 ) as $mt_chunk ) {
 					$mt_sum += (int) MLOUNTR_Store::bulk_miss( $mt_lang_now, $mt_chunk, $mt_kind );
@@ -2228,6 +2231,14 @@ class MLOUNTR_Translator {
 			return;
 		}
 		$lang = MLOUNTR_Router::current();
+		if ( MLOUNTR_Router::is_scan() ) {
+			// The crawled page is always the default-language one; file the
+			// discoveries under the language the scan was started for.
+			$mt_sl = MLOUNTR_Router::scan_lang();
+			if ( '' !== $mt_sl ) {
+				$lang = $mt_sl;
+			}
+		}
 		$n    = count( self::$misses );
 		$items = array_values( self::$misses );
 		$rows  = 0;

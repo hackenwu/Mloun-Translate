@@ -750,6 +750,7 @@ class MLOUNTR_Store {
 			),
 			'js'      => count( self::code_blob_ids( $lang ) ),
 			'target'  => count( self::target_source_ids( $lang ) ),
+			'wronglang' => count( self::wrong_language_ids( $lang ) ),
 			'long'    => (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$base} AND CHAR_LENGTH(source) > 300", $lang ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			),
@@ -787,6 +788,80 @@ class MLOUNTR_Store {
 	}
 
 	/**
+	 * High-precision function words per language. Used to detect rows whose
+	 * stored "source" is actually written in the target language (Spanish
+	 * captured as source for Spanish) — the script-based check above cannot
+	 * tell Latin-script languages apart, so word choice is the only signal.
+	 * Words that also exist in English (a, no, in, an, on…) are deliberately
+	 * excluded to keep false positives near zero.
+	 *
+	 * @var array<string,array<string,bool>>
+	 */
+	private static $latin_stopwords = array(
+		'es' => array( 'el'=>1,'la'=>1,'los'=>1,'las'=>1,'de'=>1,'del'=>1,'que'=>1,'en'=>1,'se'=>1,'por'=>1,'con'=>1,'su'=>1,'más'=>1,'mas'=>1,'como'=>1,'pero'=>1,'sus'=>1,'este'=>1,'esta'=>1,'estos'=>1,'estas'=>1,'un'=>1,'una'=>1,'sobre'=>1,'entre'=>1,'cuando'=>1,'hasta'=>1,'donde'=>1,'ya'=>1,'al'=>1,'muy'=>1,'sin'=>1,'también'=>1,'tambien'=>1,'hay'=>1,'está'=>1,'son'=>1,'todo'=>1,'porque'=>1,'para'=>1,'mi'=>1,'tus'=>1,'nuestro'=>1,'puede'=>1,'pueden'=>1,'desde'=>1,'mismo'=>1,'misma'=>1,'antes'=>1,'después'=>1,'despues'=>1 ),
+		'fr' => array( 'le'=>1,'la'=>1,'les'=>1,'des'=>1,'de'=>1,'du'=>1,'que'=>1,'et'=>1,'est'=>1,'pas'=>1,'pour'=>1,'avec'=>1,'sur'=>1,'son'=>1,'sa'=>1,'ses'=>1,'plus'=>1,'comme'=>1,'mais'=>1,'dans'=>1,'vous'=>1,'nous'=>1,'aux'=>1,'ce'=>1,'cette'=>1,'ces'=>1,'une'=>1,'sont'=>1,'être'=>1,'était'=>1,'leur'=>1,'leurs'=>1,'qui'=>1,'quoi'=>1,'dont'=>1 ),
+		'de' => array( 'der'=>1,'die'=>1,'das'=>1,'und'=>1,'den'=>1,'von'=>1,'zu'=>1,'mit'=>1,'ist'=>1,'nicht'=>1,'ein'=>1,'eine'=>1,'auf'=>1,'für'=>1,'fur'=>1,'auch'=>1,'sind'=>1,'sich'=>1,'dem'=>1,'des'=>1,'ich'=>1,'sie'=>1,'wir'=>1,'oder'=>1,'als'=>1,'wird'=>1,'werden'=>1,'hat'=>1,'zum'=>1,'beim'=>1,'dass'=>1,'noch'=>1,'nur'=>1 ),
+		'it' => array( 'il'=>1,'lo'=>1,'la'=>1,'le'=>1,'di'=>1,'che'=>1,'per'=>1,'non'=>1,'con'=>1,'una'=>1,'un'=>1,'sono'=>1,'più'=>1,'piu'=>1,'come'=>1,'ma'=>1,'su'=>1,'sua'=>1,'suo'=>1,'nel'=>1,'nella'=>1,'dello'=>1,'della'=>1,'delle'=>1,'degli'=>1,'dei'=>1,'anche'=>1,'alla'=>1,'allo'=>1,'questo'=>1,'questa'=>1,'sono'=>1,'dalla'=>1,'dalle'=>1 ),
+		'pt' => array( 'o'=>1,'os'=>1,'as'=>1,'de'=>1,'que'=>1,'em'=>1,'para'=>1,'com'=>1,'não'=>1,'nao'=>1,'uma'=>1,'um'=>1,'por'=>1,'mais'=>1,'como'=>1,'mas'=>1,'seu'=>1,'sua'=>1,'nos'=>1,'nas'=>1,'dos'=>1,'das'=>1,'ao'=>1,'à'=>1,'também'=>1,'tambem'=>1,'está'=>1,'são'=>1,'sao'=>1,'este'=>1,'pelo'=>1,'pela'=>1,'pelos'=>1,'pelas'=>1 ),
+		'en' => array( 'the'=>1,'of'=>1,'and'=>1,'to'=>1,'in'=>1,'is'=>1,'you'=>1,'that'=>1,'it'=>1,'he'=>1,'was'=>1,'for'=>1,'on'=>1,'are'=>1,'as'=>1,'with'=>1,'his'=>1,'they'=>1,'at'=>1,'be'=>1,'this'=>1,'have'=>1,'from'=>1,'or'=>1,'one'=>1,'had'=>1,'by'=>1,'what'=>1,'some'=>1,'we'=>1,'can'=>1,'out'=>1,'other'=>1,'were'=>1,'all'=>1,'there'=>1,'when'=>1,'up'=>1,'use'=>1,'your'=>1,'how'=>1,'said'=>1,'an'=>1,'each'=>1,'she'=>1,'which'=>1,'their'=>1,'them'=>1,'then'=>1,'than'=>1,'these'=>1,'also'=>1 ),
+	);
+
+	/**
+	 * True when the text reads like it was written in the target language
+	 * (rather than the default language) — detected via function-word
+	 * frequency, which is the only signal for Latin-script pairs like
+	 * English/Spanish that share an alphabet.
+	 *
+	 * @param string $text Candidate source text.
+	 * @param string $lang Target language.
+	 * @return bool
+	 */
+	public static function looks_like_target_language( $text, $lang ) {
+		$lang = (string) $lang;
+		if ( '' === $lang || ( class_exists( 'MLOUNTR_Languages' ) && MLOUNTR_Languages::is_default( $lang ) ) ) {
+			return false;
+		}
+		$stop = isset( self::$latin_stopwords[ $lang ] ) ? self::$latin_stopwords[ $lang ] : array();
+		if ( ! $stop ) {
+			return false;
+		}
+		$text = trim( (string) $text );
+		if ( '' === $text || ! preg_match( '/\p{L}/u', $text ) ) {
+			return false;
+		}
+		$lower  = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+		$words = preg_split( '/[^\p{L}\p{N}\'\-’]+/u', $lower, -1, PREG_SPLIT_NO_EMPTY );
+		if ( ! is_array( $words ) || count( $words ) < 3 ) {
+			return false;
+		}
+		$hits = 0;
+		foreach ( $words as $w ) {
+			if ( isset( $stop[ $w ] ) ) {
+				++$hits;
+			}
+		}
+		$n = count( $words );
+		if ( ( $hits < 2 && ! ( $n >= 4 && $hits >= 1 ) ) || ( $hits / $n ) < 0.2 ) {
+			return false;
+		}
+		// A text that uses the DEFAULT language's function words just as often
+		// is default-language copy, not a captured translation.
+		$def_code = class_exists( 'MLOUNTR_Languages' ) ? MLOUNTR_Languages::default_code() : '';
+		if ( '' !== $def_code && isset( self::$latin_stopwords[ $def_code ] ) && $def_code !== $lang ) {
+			$def_hits = 0;
+			foreach ( $words as $w ) {
+				if ( isset( self::$latin_stopwords[ $def_code ][ $w ] ) ) {
+					++$def_hits;
+				}
+			}
+			if ( $def_hits >= $hits ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Row ids in a language whose stored "source" is actually target-language text.
 	 *
 	 * @param string $lang Language.
@@ -800,6 +875,28 @@ class MLOUNTR_Store {
 		if ( $rows ) {
 			foreach ( $rows as $row ) {
 				if ( self::looks_target_script( (string) $row['source'], $lang ) ) {
+					$ids[] = (int) $row['id'];
+				}
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Row ids whose source is written in the target language rather than the
+	 * default one (function-word detection for Latin-script pairs).
+	 *
+	 * @param string $lang Language.
+	 * @return int[]
+	 */
+	private static function wrong_language_ids( $lang ) {
+		global $wpdb;
+		$table = self::table();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, source FROM {$table} WHERE lang = %s AND status = 0 AND ( translated IS NULL OR translated = '' )", $lang ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+		$ids   = array();
+		if ( $rows ) {
+			foreach ( $rows as $row ) {
+				if ( self::looks_like_target_language( (string) $row['source'], $lang ) ) {
 					$ids[] = (int) $row['id'];
 				}
 			}
@@ -846,6 +943,18 @@ class MLOUNTR_Store {
 			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND TRIM(source) LIKE %s", $lang, '<%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'target' === $scope ) {
 			$ids     = self::target_source_ids( $lang );
+			$deleted = 0;
+			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
+				$in = implode( ',', array_map( 'intval', $chunk ) );
+				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+			}
+			self::flush( $lang );
+			return $deleted;
+		} elseif ( 'wronglang' === $scope ) {
+			// Sources written in the target language (Latin-script pairs the
+			// script check cannot tell apart). Only untranslated rows: a row
+			// the user already translated on purpose is left alone.
+			$ids     = self::wrong_language_ids( $lang );
 			$deleted = 0;
 			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
 				$in = implode( ',', array_map( 'intval', $chunk ) );
@@ -1011,9 +1120,8 @@ class MLOUNTR_Store {
 		}
 		if ( $sources ) {
 			$in   = implode( ',', array_fill( 0, count( $sources ), '%s' ) );
-			$args = array_merge( array( $lang ), $sources );
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
-			$known = $wpdb->get_col( $wpdb->prepare( "SELECT translated FROM {$table} WHERE lang = %s AND translated IN ( {$in} )", $args ) );
+			$known = $wpdb->get_col( $wpdb->prepare( "SELECT translated FROM {$table} WHERE translated <> '' AND translated IN ( {$in} )", $sources ) );
 			if ( $known ) {
 				$known = array_flip( array_map( 'strval', $known ) );
 				$probe = array_values(

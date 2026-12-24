@@ -668,6 +668,7 @@ class MLOUNTR_Admin {
 						<button class="button" name="op" value="clean_code" onclick="return confirm('Delete dictionary rows whose source is a product model / SKU code?');"><?php esc_html_e( 'Delete model-code rows', 'mloun-translate' ); ?></button>
 						<button class="button" name="op" value="clean_js" onclick="return confirm('Delete dictionary rows whose source is inline JavaScript / JSON?');"><?php esc_html_e( 'Delete JS/JSON junk rows', 'mloun-translate' ); ?></button>
 						<button class="button" name="op" value="clean_target" onclick="return confirm('Delete rows whose source is already in the target language (translated text captured as source)?');"><?php esc_html_e( 'Delete translated-as-source rows', 'mloun-translate' ); ?></button>
+					<button class="button" name="op" value="clean_wronglang" onclick="return confirm('Delete untranslated rows whose source is written in the target language, e.g. Spanish text captured as source for Spanish? Rows you already translated are kept.');"><?php esc_html_e( 'Delete wrong-language source rows', 'mloun-translate' ); ?></button>
 					</form>
 
 					<?php
@@ -1752,6 +1753,15 @@ class MLOUNTR_Admin {
 				$n += (int) MLOUNTR_Store::cleanup( $lang, 'target' );
 			}
 			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d translated-as-source rows', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'clean_wronglang' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::codes() as $lang ) {
+				if ( MLOUNTR_Languages::is_default( $lang ) ) {
+					continue;
+				}
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'wronglang' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d wrong-language source rows', 'mloun-translate' ), (int) $n ), false );
 		} elseif ( 'admin_only' === $op ) {
 			$groups = isset( $_POST['groups'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['groups'] ) ) : array();
 			MLOUNTR_Cache::set_admin_only( $groups );

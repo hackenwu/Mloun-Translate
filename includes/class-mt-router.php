@@ -313,6 +313,38 @@ class MLOUNTR_Router {
 	}
 
 	/**
+	 * Target language of the current scan request.
+	 *
+	 * The crawler reads the default-language page (that is where real source
+	 * strings live), but discoveries must be filed under the language the
+	 * manager tab is scanning for. The scan URL carries it explicitly.
+	 *
+	 * @var string
+	 */
+	private static $scan_lang = '';
+
+	/**
+	 * Target language of the running scan, when the request carries a valid one.
+	 *
+	 * @return string Language code or '' when absent/invalid.
+	 */
+	public static function scan_lang() {
+		if ( '' !== self::$scan_lang ) {
+			return self::$scan_lang;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification -- read-only routing hint, validated below.
+		if ( ! self::is_scan() || empty( $_GET['mlountr_scan_lang'] ) ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification -- validated against the target list right after.
+		$code = sanitize_key( wp_unslash( $_GET['mlountr_scan_lang'] ) );
+		if ( '' !== $code && in_array( $code, MLOUNTR_Languages::targets(), true ) ) {
+			self::$scan_lang = $code;
+		}
+		return self::$scan_lang;
+	}
+
+	/**
 	 * Flag the editor for this request (called from MLOUNTR_Editor).
 	 *
 	 * @param bool $state State.
