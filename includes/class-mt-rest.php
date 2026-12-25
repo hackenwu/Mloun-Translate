@@ -954,12 +954,29 @@ class MLOUNTR_REST {
 			return rest_ensure_response( array( 'done' => true, 'translated' => 0, 'remaining' => 0 ) );
 		}
 
-		$texts = array();
+		$texts   = array();
+		$skipped = 0;
 		foreach ( $rows as $row ) {
 			if ( class_exists( 'MLOUNTR_Translator' ) && MLOUNTR_Translator::has_shortcode( $row['source'] ) ) {
 				// Store as-is so it leaves the queue and never gets mangled.
-				MLOUNTR_Store::put( $lang, $row['source'], $row['source'], $row['context'], 2 );
-				continue;
+				if ( false !== MLOUNTR_Store::put( $lang, $row['source'], $row['source'], $row['context'], 2, true ) ) {
+					++$skipped;
+					continue;
+				}
+			}
+			// Junk sources put() would refuse (markup/code blobs, or text
+			// already in the target script — e.g. Chinese template titles
+			// filed under Japanese). Store as-is so they leave the queue;
+			// otherwise the batch loops forever, re-calling the provider.
+			if ( MLOUNTR_Store::looks_like_markup( $row['source'] )
+				|| MLOUNTR_Store::looks_like_code( $row['source'] )
+				|| MLOUNTR_Store::looks_like_code_blob( $row['source'] )
+				|| MLOUNTR_Store::looks_target_script( $row['source'], $lang )
+			) {
+				if ( false !== MLOUNTR_Store::put( $lang, $row['source'], $row['source'], $row['context'], 2, true ) ) {
+					++$skipped;
+					continue;
+				}
 			}
 			$texts[] = $row['source'];
 		}
@@ -970,8 +987,8 @@ class MLOUNTR_REST {
 			return rest_ensure_response(
 				array(
 					'done'       => false,
-					'translated' => 0,
-					'remaining'  => MLOUNTR_Store::pending_count( $lang ),
+					'translated' => $skipped,
+					'remaining'  => MLOUNTR_Store::pending_count( $lang, 0, $ctx ),
 				)
 			);
 		}
@@ -989,19 +1006,25 @@ class MLOUNTR_REST {
 		$saved = 0;
 		foreach ( $rows as $row ) {
 			if ( isset( $map[ $row['source'] ] ) && '' !== trim( (string) $map[ $row['source'] ] ) ) {
-				MLOUNTR_Store::put( $lang, $row['source'], $map[ $row['source'] ], $row['context'], 1 );
-				++$saved;
+				if ( false !== MLOUNTR_Store::put( $lang, $row['source'], $map[ $row['source'] ], $row['context'], 1 ) ) {
+					++$saved;
+				}
 			}
 		}
 		MLOUNTR_Store::flush( $lang );
 
-		return rest_ensure_response(
-			array(
-				'done'       => false,
-				'translated' => $saved,
-				'remaining'  => MLOUNTR_Store::pending_count( $lang ),
-			)
+		$response = array(
+			'done'       => false,
+			'translated' => $saved + $skipped,
+			'remaining'  => MLOUNTR_Store::pending_count( $lang, 0, $ctx ),
 		);
+		// Nothing could be persisted this round — further rounds would
+		// re-call the provider forever. Tell the client to stop.
+		if ( 0 === $saved && 0 === $skipped && $response['remaining'] > 0 ) {
+			$response['stuck'] = $response['remaining'];
+		}
+
+		return rest_ensure_response( $response );
 	}
 
 	/**
@@ -2037,7 +2060,9 @@ class MLOUNTR_REST {
 					'body'    => wp_json_encode(
 						array(
 							'model'       => $model,
-							'temperature' => 0,
+							// Some endpoints (e.g. Kimi for Coding) reject a 0
+							// temperature: allow a provider to pin its own value.
+							'temperature' => isset( $conf['temperature'] ) ? (float) $conf['temperature'] : 0,
 							'messages'    => array(
 								array(
 									'role'    => 'system',
@@ -2143,7 +2168,7 @@ class MLOUNTR_REST {
 		if ( '' === $lang || $lang === MLOUNTR_Languages::default_code() ) {
 			$lang = (string) ( MLOUNTR_Languages::targets()[0] ?? '' );
 		}
-		$list  = (array) MLOUNTR_Scan::urls( $types, 60 );
+		$list  = (array) MLOUNTR_Scan::urls( $types, 200 );
 		foreach ( $list as $mt_i => $mt_item ) {
 			if ( is_array( $mt_item ) && isset( $mt_item['url'] ) ) {
 				$list[ $mt_i ]['url'] = MLOUNTR_Scan::strip_prefix( $mt_item['url'] );
@@ -2188,15 +2213,17 @@ class MLOUNTR_REST {
 			return rest_ensure_response( array( 'ok' => false ) );
 		}
 
-		$table  = MLOUNTR_Store::table();
+		$tt     = MLOUNTR_Store::translations_table();
+		$st     = MLOUNTR_Store::strings_table();
 		$ctxs   = array( 'plugin:' . $group, 'theme:' . $group, 'gettext:' . $group );
 		$in     = implode( ',', array_fill( 0, count( $ctxs ), '%s' ) );
 		$deleted = (int) $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE context IN ( {$in} )", // phpcs:ignore WordPress.DB.PreparedSQL
+				"DELETE FROM {$tt} WHERE string_id IN (SELECT id FROM {$st} WHERE context IN ( {$in} ))", // phpcs:ignore WordPress.DB.PreparedSQL
 				$ctxs
 			)
 		);
+		MLOUNTR_Store::gc_strings_public();
 
 		foreach ( MLOUNTR_Languages::codes() as $lang ) {
 			if ( class_exists( 'MLOUNTR_Cache' ) ) {

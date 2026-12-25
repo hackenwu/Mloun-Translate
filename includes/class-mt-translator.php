@@ -2110,20 +2110,28 @@ class MLOUNTR_Translator {
 		// Persist discoveries right away: the editor request itself is the only
 		// moment we are certain the misses belong to this page and language.
 		if ( self::$misses && MLOUNTR_Languages::get( 'collect_miss' ) && MLOUNTR_Router::is_editor() ) {
-			$mt_scan     = MLOUNTR_Router::is_scan();
-			// Scans read the default-language page, so discoveries are filed
-			// under the scan target, not the page language.
-			$mt_lang_now = $mt_scan ? MLOUNTR_Router::scan_lang() : (string) MLOUNTR_Router::current();
-			if ( '' !== $mt_lang_now && ! MLOUNTR_Languages::is_default( $mt_lang_now ) ) {
-				$mt_kind = $mt_scan ? 'scan' : 'editor';
-				$mt_sum  = 0;
+			$mt_scan = MLOUNTR_Router::is_scan();
+			if ( $mt_scan ) {
+				// Scan-once-shared: the crawled page is always the default-language
+				// one, so discoveries are filed for EVERY target language at once.
+				$mt_langs = MLOUNTR_Languages::targets();
+				$mt_kind  = 'scan';
+			} else {
+				$mt_langs = array( (string) MLOUNTR_Router::current() );
+				$mt_kind  = 'editor';
+			}
+			$mt_langs = array_values( array_filter( $mt_langs ) );
+			if ( $mt_langs ) {
+				$mt_sum = 0;
 				foreach ( array_chunk( array_values( self::$misses ), 200 ) as $mt_chunk ) {
-					$mt_sum += (int) MLOUNTR_Store::bulk_miss( $mt_lang_now, $mt_chunk, $mt_kind );
+					$mt_sum += (int) MLOUNTR_Store::bulk_miss_langs( $mt_langs, $mt_chunk, $mt_kind );
 				}
 				self::$misses = array();
 				if ( $mt_sum ) {
-					MLOUNTR_Store::flush( $mt_lang_now );
-							}
+					foreach ( $mt_langs as $mt_lang_now ) {
+						MLOUNTR_Store::flush( $mt_lang_now );
+					}
+				}
 			}
 		}
 
@@ -2231,25 +2239,27 @@ class MLOUNTR_Translator {
 			return;
 		}
 		$lang = MLOUNTR_Router::current();
-		if ( MLOUNTR_Router::is_scan() ) {
-			// The crawled page is always the default-language one; file the
-			// discoveries under the language the scan was started for.
-			$mt_sl = MLOUNTR_Router::scan_lang();
-			if ( '' !== $mt_sl ) {
-				$lang = $mt_sl;
-			}
+		$is_scan = MLOUNTR_Router::is_scan();
+		if ( $is_scan ) {
+			// Scan-once-shared: file discoveries for every target language.
+			$langs = MLOUNTR_Languages::targets();
+		} else {
+			$langs = array( $lang );
 		}
-		$n    = count( self::$misses );
+		$langs = array_values( array_filter( array_map( 'strval', $langs ) ) );
+		$n     = count( self::$misses );
 		$items = array_values( self::$misses );
 		$rows  = 0;
 		foreach ( array_chunk( $items, 200 ) as $chunk ) {
-			$rows += (int) MLOUNTR_Store::bulk_miss( $lang, $chunk, MLOUNTR_Router::is_scan() ? 'scan' : 'editor' );
+			$rows += (int) MLOUNTR_Store::bulk_miss_langs( $langs, $chunk, $is_scan ? 'scan' : 'editor' );
 		}
-		MLOUNTR_Store::flush( $lang );
-		update_option( 'mlountr_scan_last', array( 'wrote' => (int) $rows, 'lang' => $lang, 'ts' => time() ), false );
-		if ( MLOUNTR_Router::is_scan() ) {
+		foreach ( $langs as $lang ) {
+			MLOUNTR_Store::flush( $lang );
+		}
+		update_option( 'mlountr_scan_last', array( 'wrote' => (int) $rows, 'lang' => $is_scan ? implode( ',', $langs ) : $lang, 'ts' => time() ), false );
+		if ( $is_scan ) {
 			$dbg = (array) get_transient( 'mlountr_scan_dbg' );
-			$dbg = array_merge( $dbg, array( 'misses' => $n, 'wrote' => (int) $rows, 'lang' => $lang ) );
+			$dbg = array_merge( $dbg, array( 'misses' => $n, 'wrote' => (int) $rows, 'lang' => implode( ',', $langs ) ) );
 			set_transient( 'mlountr_scan_dbg', $dbg, 300 );
 		}
 	}

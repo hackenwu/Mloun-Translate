@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.240
+Stable tag: 0.99.243
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,21 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.243 =
+
+* Compat: allow a provider preset to pin its own sampling temperature (Kimi for Coding rejects temperature 0).
+* PRO: new "Kimi for Coding (subscription)" preset — sk-kimi-… keys only work on api.kimi.com/coding, not the open platform.
+* Review & edit table: per-page selector (20/50/100/200) and a total string count next to the pagination.
+* Machine translate: the status line now reports the remaining count of the selected scope instead of the whole dictionary.
+* Fix: strings discovered by a site scan were never classified into type scopes (Products/Pages) and stayed under "All content" only. Scan-discovered and editor-discovered strings are now classified on the next scan.
+* Fix: batch machine translation could loop forever and keep calling the provider when a source string fails the junk guards (markup/code blobs, or text already in the target script, e.g. Chinese template titles filed under Japanese). Such strings are now stored as-is so they leave the queue, and the batch stops with a notice when no progress can be made.
+* Fix: clearing a translation (saving an empty value) was blocked by the target-language script guard, so junk rows could not be removed.
+* Scan: raise the per-content-type URL limit from 60 to 200.
+
+= 0.99.242 =
+* Content translation: the default language is no longer offered as a translatable language (it is the source).
+* Tools: new "Align language rows" button adds the missing empty rows so every target language covers the same source strings (existing translations are kept).
 
 = 0.99.238 =
 * When Mloun Translate PRO is active, the free "Translate pages on visit" auto-translation is now paused (not just hidden), so PRO's "Who triggers it" setting is the single source of truth for automatic translation. The stored free value is kept and resumes if PRO is deactivated.

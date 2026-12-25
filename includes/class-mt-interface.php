@@ -454,6 +454,7 @@ class MLOUNTR_Interface {
 								done += ( b && b.translated ) ? b.translated : 0;
 								out.textContent = ctx + ' — translated ' + done + ' · remaining ' + ( ( b && b.remaining ) || 0 );
 								if ( halted ) { nextSource(); return; }
+								if ( b && b.stuck ) { nextSource(); return; }
 								if ( b && b.remaining > 0 ) { setTimeout( step, 150 ); } else { nextSource(); }
 							} ).catch( function () { nextSource(); } );
 						} )();

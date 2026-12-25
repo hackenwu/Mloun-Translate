@@ -210,7 +210,8 @@ class MLOUNTR_Scan {
 			$token = self::start_token();
 		}
 		$sep = false === strpos( $url, '?' ) ? '?' : '&';
-		$target = $url . $sep . 'mt_scan=' . rawurlencode( $token );
+		// is_scan() validates mlountr_scan; mt_scan stays for legacy callers.
+		$target = $url . $sep . 'mlountr_scan=' . rawurlencode( $token ) . '&mt_scan=' . rawurlencode( $token );
 		if ( '' !== $lang ) {
 			// The discoveries are filed under this language even though the
 			// page itself renders the default language (see flush_misses).
@@ -301,19 +302,17 @@ class MLOUNTR_Scan {
 	 */
 	public static function classify_recent( $type = '' ) {
 		global $wpdb;
-		$table = MLOUNTR_Store::table();
-		$col   = $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'source_type'" ); // phpcs:ignore WordPress.DB
-		if ( empty( $col ) ) {
-			return;
-		}
+		$tt = MLOUNTR_Store::translations_table();
+		$st = MLOUNTR_Store::strings_table();
 		$ctx = $type ? 'content:' . sanitize_key( $type ) : 'content';
+		// One multi-table UPDATE on the base tables (a view cannot take it).
 		$wpdb->query( // phpcs:ignore WordPress.DB
 			$wpdb->prepare(
-				"UPDATE {$table}
-				 SET source_type = 'content',
-				     context = CASE WHEN context IN ( '', 'content' ) THEN %s ELSE context END
-				 WHERE ( source_type IS NULL OR source_type = '' OR source_type = 'unknown' )
-				   AND context NOT LIKE %s",
+				"UPDATE {$tt} t JOIN {$st} s ON s.id = t.string_id
+				 SET t.source_type = 'content',
+				     s.context = CASE WHEN s.context IN ( '', 'content' ) THEN %s ELSE s.context END
+				 WHERE ( t.source_type IS NULL OR t.source_type = '' OR t.source_type IN ( 'unknown', 'scan', 'editor' ) )
+				   AND s.context NOT LIKE %s",
 				$ctx,
 				'gettext:%'
 			)
@@ -606,18 +605,28 @@ class MLOUNTR_Scan {
 			}
 		}
 
-		// Bulk insert: 300 rows per statement.
+		// Bulk insert: strings once (shared), then 300 translations per statement.
+		$now     = current_time( 'mysql' );
+		$string_ids = array();
+		foreach ( $inserts as $lang => $rows_in ) {
+			foreach ( $rows_in as $item ) {
+				if ( ! isset( $string_ids[ $item['hash'] ] ) ) {
+					$string_ids[ $item['hash'] ] = MLOUNTR_Store::ensure_string_public( $item['hash'], $item['src'], $item['ctx'] );
+				}
+			}
+		}
 		foreach ( $inserts as $lang => $rows_in ) {
 			foreach ( array_chunk( $rows_in, 300 ) as $chunk ) {
 				$ph   = array();
 				$vals = array();
 				foreach ( $chunk as $item ) {
-					$ph[]   = '(%s,%s,%s,%s,%s,%d,%s,%s)';
+					$ph[]   = '(%d,%s,%s,%d,%s,%s)';
 					$status = '' === $item['tr'] ? 0 : 2;
-					array_push( $vals, $item['hash'], $lang, $item['ctx'], $item['src'], $item['tr'], $status, $now, $kind );
+					array_push( $vals, $string_ids[ $item['hash'] ], $lang, $item['tr'], $status, $now, $kind );
 				}
 				// Placeholders are generated above, one group per row.
-				$sql = "INSERT INTO {$table} (hash, lang, context, source, translated, status, updated_at, source_type)
+				$tt  = MLOUNTR_Store::translations_table();
+				$sql = "INSERT INTO {$tt} (string_id, lang, translated, status, updated_at, source_type)
 					 VALUES " . implode( ',', $ph ) . '
 					 ON DUPLICATE KEY UPDATE
 					   translated = IF( VALUES(translated) = \'\', translated, VALUES(translated) ),
@@ -630,16 +639,31 @@ class MLOUNTR_Scan {
 		}
 
 		// Only rows whose context / pack translation actually changed get updated.
+		$tt = MLOUNTR_Store::translations_table();
+		$st = MLOUNTR_Store::strings_table();
 		foreach ( $updates as $u ) {
-			$fields = array( 'context' => $u['ctx'], 'source_type' => $u['kind'] );
-			$fmts   = array( '%s', '%s' );
 			if ( null !== $u['tr'] ) {
-				$fields['translated'] = $u['tr'];
-				$fields['status']     = 2;
-				$fmts[]               = '%s';
-				$fmts[]               = '%d';
+				$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->prepare(
+						"UPDATE {$tt} SET translated = %s, status = 2, source_type = %s WHERE id = %d",
+						$u['tr'],
+						$u['kind'],
+						(int) $u['id']
+					)
+				);
+			} else {
+				$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->prepare( "UPDATE {$tt} SET source_type = %s WHERE id = %d", $u['kind'], (int) $u['id'] ) )
+				;
 			}
-			$wpdb->update( $table, $fields, array( 'id' => (int) $u['id'] ), $fmts, array( '%d' ) ); // phpcs:ignore WordPress.DB
+			// Context lives on the shared strings row.
+			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					"UPDATE {$st} s JOIN {$tt} t ON t.string_id = s.id SET s.context = %s WHERE t.id = %d",
+					$u['ctx'],
+					(int) $u['id']
+				)
+			);
 		}
 
 		// Remember the catalog fingerprint so the UI can flag updates.

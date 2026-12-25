@@ -126,9 +126,10 @@ class MLOUNTR_Admin {
 	private static function admin_lang() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$lang = isset( $_GET['lang'] ) ? sanitize_text_field( wp_unslash( $_GET['lang'] ) ) : '';
-		if ( in_array( $lang, MLOUNTR_Languages::codes(), true ) ) {
+		if ( in_array( $lang, MLOUNTR_Languages::targets(), true ) ) {
 			return $lang;
 		}
+		// The default language is the source, not a translation target.
 		$targets = MLOUNTR_Languages::targets();
 		return $targets ? $targets[0] : MLOUNTR_Languages::default_code();
 	}
@@ -226,6 +227,10 @@ class MLOUNTR_Admin {
 		$status  = isset( $_GET['status'] ) ? sanitize_text_field( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$search  = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$paged   = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$per_page = isset( $_GET['per_page'] ) ? (int) $_GET['per_page'] : 50; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! in_array( $per_page, array( 20, 50, 100, 200 ), true ) ) {
+			$per_page = 50;
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$src    = isset( $_GET['src'] ) ? sanitize_key( wp_unslash( $_GET['src'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only admin view filter.
@@ -239,7 +244,7 @@ class MLOUNTR_Admin {
 				'context_not_like'  => array( 'gettext:', 'plugin:', 'theme:' ),
 				'context_not_regex' => '^(gettext|plugin|theme)[^:]',
 				'paged'   => $paged,
-				'per_page' => 50,
+				'per_page' => $per_page,
 			)
 		);
 
@@ -266,7 +271,9 @@ class MLOUNTR_Admin {
 					<p class="mt-step-hint"><?php esc_html_e( 'Everything below works on the language selected here: scanning, machine translation and manual editing.', 'mloun-translate' ); ?></p>
 					<ul class="mt-lang-tabs">
 						<?php
-						foreach ( MLOUNTR_Languages::codes() as $mt_c ) :
+						// The default language is the source: it is never a translation
+						// target, so it gets no tab here (its legacy rows are untouched).
+						foreach ( MLOUNTR_Languages::targets() as $mt_c ) :
 							$mt_s = array( 'total' => MLOUNTR_Store::content_total( $mt_c ) );
 							?>
 							<li class="<?php echo $mt_c === $lang ? 'is-active' : ''; ?>">
@@ -380,6 +387,19 @@ class MLOUNTR_Admin {
 							<option value="2" <?php selected( (string) $status, '2' ); ?>><?php esc_html_e( 'Reviewed', 'mloun-translate' ); ?></option>
 						</select>
 						<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search strings…', 'mloun-translate' ); ?>" />
+						<select name="per_page">
+							<?php foreach ( array( 20, 50, 100, 200 ) as $mt_pp ) : ?>
+								<option value="<?php echo (int) $mt_pp; ?>" <?php selected( $per_page, $mt_pp ); ?>>
+									<?php
+									printf(
+										/* translators: %d: rows per page. */
+										esc_html__( '%d / page', 'mloun-translate' ),
+										(int) $mt_pp
+									);
+									?>
+								</option>
+							<?php endforeach; ?>
+						</select>
 						<button class="button"><?php esc_html_e( 'Filter', 'mloun-translate' ); ?></button>
 					</form>
 
@@ -467,6 +487,7 @@ class MLOUNTR_Admin {
 								var d = ( r && r.data ) ? r.data : r;
 								runDone += ( d && d.translated ) ? d.translated : 0;
 								out.textContent = 'Translated ' + runDone + ' | remaining ' + ( ( d && d.remaining ) || 0 );
+								if ( d && d.stuck ) { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Stopped: ' + d.stuck + ' string(s) could not be saved. They are listed under Untranslated — delete or translate them by hand.'; return; }
 								if ( d && d.remaining > 0 ) { setTimeout( step, 200 ); } else { btn.disabled = false; stop.style.display = 'none'; setTimeout( function () { window.location.reload(); }, 700 ); }
 							} ).catch( function () { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Failed.'; } );
 						} )();
@@ -531,8 +552,16 @@ class MLOUNTR_Admin {
 				</div><!-- .mt-step -->
 			</div><!-- .mt-steps -->
 
-			<?php if ( $result['pages'] > 1 ) : ?>
-				<div class="tablenav"><div class="tablenav-pages">
+			<?php if ( $result['rows'] ) : ?>
+				<div class="tablenav"><div class="tablenav-pages" style="display:flex;align-items:center;gap:10px">
+					<span class="displaying-num"><?php
+					printf(
+						/* translators: %s: number of strings currently listed. */
+						esc_html__( '%s strings', 'mloun-translate' ),
+						esc_html( number_format_i18n( $result['total'] ) )
+					);
+					?></span>
+				<?php if ( $result['pages'] > 1 ) : ?>
 					<?php
 					echo wp_kses_post(
 						paginate_links(
@@ -547,6 +576,7 @@ class MLOUNTR_Admin {
 						)
 					);
 					?>
+				<?php endif; ?>
 				</div></div>
 			<?php endif; ?>
 		</div>
@@ -669,6 +699,7 @@ class MLOUNTR_Admin {
 						<button class="button" name="op" value="clean_js" onclick="return confirm('Delete dictionary rows whose source is inline JavaScript / JSON?');"><?php esc_html_e( 'Delete JS/JSON junk rows', 'mloun-translate' ); ?></button>
 						<button class="button" name="op" value="clean_target" onclick="return confirm('Delete rows whose source is already in the target language (translated text captured as source)?');"><?php esc_html_e( 'Delete translated-as-source rows', 'mloun-translate' ); ?></button>
 					<button class="button" name="op" value="clean_wronglang" onclick="return confirm('Delete untranslated rows whose source is written in the target language, e.g. Spanish text captured as source for Spanish? Rows you already translated are kept.');"><?php esc_html_e( 'Delete wrong-language source rows', 'mloun-translate' ); ?></button>
+					<button class="button" name="op" value="align_langs" onclick="return confirm('Add empty rows so every target language covers the same source strings? Existing translations are kept.');"><?php esc_html_e( 'Align language rows', 'mloun-translate' ); ?></button>
 					</form>
 
 					<?php
@@ -1762,6 +1793,12 @@ class MLOUNTR_Admin {
 				$n += (int) MLOUNTR_Store::cleanup( $lang, 'wronglang' );
 			}
 			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Deleted %d wrong-language source rows', 'mloun-translate' ), (int) $n ), false );
+		} elseif ( 'align_langs' === $op ) {
+			$n = 0;
+			foreach ( MLOUNTR_Languages::targets() as $lang ) {
+				$n += (int) MLOUNTR_Store::cleanup( $lang, 'align' );
+			}
+			update_option( 'mlountr_dict_notice', sprintf( /* translators: %d: number of rows */ __( 'Added %d rows to align languages', 'mloun-translate' ), (int) $n ), false );
 		} elseif ( 'admin_only' === $op ) {
 			$groups = isset( $_POST['groups'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['groups'] ) ) : array();
 			MLOUNTR_Cache::set_admin_only( $groups );

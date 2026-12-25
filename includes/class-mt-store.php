@@ -29,7 +29,10 @@ class MLOUNTR_Store {
 	private static $norm_cache = array();
 
 	/**
-	 * Table name.
+	 * Compatibility view name. Since DB v5 this is a VIEW joining the strings
+	 * and translations tables, so every read query written against the old
+	 * single table keeps working unchanged (SELECT and single-table UPDATE
+	 * on an updatable join view are supported by MySQL/MariaDB).
 	 *
 	 * @return string
 	 */
@@ -39,44 +42,268 @@ class MLOUNTR_Store {
 	}
 
 	/**
-	 * Create/upgrade the table.
+	 * Real strings table (language-independent sources), v5.
+	 *
+	 * @return string
+	 */
+	public static function strings_table() {
+		global $wpdb;
+		return $wpdb->prefix . 'mlountr_strings_v5';
+	}
+
+	/**
+	 * Real translations table (per-language state), v5.
+	 *
+	 * @return string
+	 */
+	public static function translations_table() {
+		global $wpdb;
+		return $wpdb->prefix . 'mlountr_translations';
+	}
+
+	/**
+	 * How specific a context is. The strings table holds ONE context per
+	 * source; when writers disagree, the more specific bucket wins
+	 * (gettext catalogues and image maps must never be downgraded to
+	 * plain content by a later scan).
+	 *
+	 * @param string $context Context bucket.
+	 * @return int
+	 */
+	private static function context_priority( $context ) {
+		$context = (string) $context;
+		if ( 0 === strpos( $context, 'gettext:' ) || 0 === strpos( $context, 'theme:' ) || 0 === strpos( $context, 'plugin:' ) ) {
+			return 3;
+		}
+		if ( 'image' === $context ) {
+			return 2;
+		}
+		if ( 'block' === $context ) {
+			return 1;
+		}
+		return 0;
+	}
+
+	/**
+	 * Make sure a source string exists and return its strings-table id.
+	 *
+	 * @param string $hash    Source hash.
+	 * @param string $source  Source text.
+	 * @param string $context Context bucket.
+	 * @return int Strings row id.
+	 */
+	public static function ensure_string( $hash, $source, $context ) {
+		global $wpdb;
+		$st = self::strings_table();
+		$id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$st} WHERE hash = %s", $hash ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( null !== $id ) {
+			// Upgrade the context when the new bucket is more specific.
+			$cur = $wpdb->get_var( $wpdb->prepare( "SELECT context FROM {$st} WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( null !== $cur && self::context_priority( $context ) > self::context_priority( (string) $cur ) ) {
+				$wpdb->update( $st, array( 'context' => $context ), array( 'id' => (int) $id ), array( '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
+			return (int) $id;
+		}
+		$wpdb->insert(
+			$st,
+			array(
+				'hash'       => $hash,
+				'source'     => (string) $source,
+				'context'    => (string) $context,
+				'created_at' => current_time( 'mysql' ),
+			),
+			array( '%s', '%s', '%s', '%s' )
+		);
+		if ( $wpdb->insert_id ) {
+			return (int) $wpdb->insert_id;
+		}
+		// Lost an insert race: read back the winner.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$st} WHERE hash = %s", $hash ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * Drop strings that no language references any more.
+	 */
+	public static function gc_strings_public() {
+		self::gc_strings();
+	}
+
+	/**
+	 * Drop strings that no language references any more.
+	 */
+	private static function gc_strings() {
+		global $wpdb;
+		$st = self::strings_table();
+		$tt = self::translations_table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( "DELETE s FROM {$st} s LEFT JOIN {$tt} t ON t.string_id = s.id WHERE t.id IS NULL" );
+	}
+
+	/**
+	 * True when the compatibility name currently is a view (v5 installed).
+	 *
+	 * @return bool
+	 */
+	private static function is_view() {
+		global $wpdb;
+		$col = 'Tables_in_' . $wpdb->dbname;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- db name from wp-config, table name from our own prefix.
+		$row = $wpdb->get_row( "SHOW FULL TABLES WHERE `{$col}` = '" . esc_sql( self::table() ) . "' AND Table_type = 'VIEW'" );
+		return ! empty( $row );
+	}
+
+	/**
+	 * Create/upgrade the storage. v5 = strings + translations tables with a
+	 * compatibility view under the old table name.
+	 *
+	 * @return bool True when v5 is in place; false when migration rolled back.
 	 */
 	public static function install() {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-		$table   = self::table();
 		$charset = $wpdb->get_charset_collate();
-		$sql     = "CREATE TABLE {$table} (
+		$st      = self::strings_table();
+		$tt      = self::translations_table();
+		$view    = self::table();
+		$legacy  = $wpdb->prefix . 'mlountr_strings_legacy';
+
+		$v = (string) get_option( 'mlountr_db_version' );
+
+		if ( '5' !== $v && self::is_view() ) {
+			// Migration already finished (e.g. interrupted before the option write).
+			update_option( 'mlountr_db_version', '5' );
+			return true;
+		}
+
+		$has_type_col = self::has_type_column();
+
+		if ( '5' !== $v ) {
+			$col        = 'Tables_in_' . $wpdb->dbname;
+			$base_table = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SHOW FULL TABLES WHERE `{$col}` = '" . esc_sql( $view ) . "' AND Table_type = 'BASE TABLE'"
+			);
+			if ( ! empty( $base_table ) ) {
+				// Move the v4 table aside; a stale leftover from an interrupted
+				// run gets dropped first so the rename always succeeds.
+				$wpdb->query( "DROP TABLE IF EXISTS {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "RENAME TABLE {$view} TO {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+		}
+
+		$sql_st = "CREATE TABLE {$st} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			hash char(32) NOT NULL,
-			source_type varchar(20) DEFAULT 'unknown',
-			lang varchar(20) NOT NULL,
-			context varchar(40) NOT NULL DEFAULT 'content',
 			source longtext NOT NULL,
+			context varchar(64) NOT NULL DEFAULT 'content',
+			created_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY hash (hash),
+			KEY context (context)
+		) {$charset};";
+		$sql_tt = "CREATE TABLE {$tt} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			string_id bigint(20) unsigned NOT NULL,
+			lang varchar(20) NOT NULL,
 			translated longtext NULL,
 			status tinyint(1) NOT NULL DEFAULT 0,
+			source_type varchar(20) DEFAULT 'unknown',
 			updated_at datetime DEFAULT NULL,
 			PRIMARY KEY  (id),
-			UNIQUE KEY hash_lang (hash,lang),
-			KEY lang_context (lang,context),
-			KEY lang_status (lang,status)
+			UNIQUE KEY string_lang (string_id,lang),
+			KEY lang_status (lang,status),
+			KEY lang_updated (lang,updated_at)
 		) {$charset};";
 
-		dbDelta( $sql );
-		update_option( 'mlountr_db_version', self::DB_VERSION );
+		dbDelta( $sql_st );
+		dbDelta( $sql_tt );
+
+		if ( '5' !== $v && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $legacy ) ) === $legacy ) {
+			if ( ! self::migrate_v4( $legacy, $has_type_col ) ) {
+				// Validation failed: roll back to the v4 table untouched.
+				$wpdb->query( "DROP VIEW IF EXISTS {$view}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "DROP TABLE IF EXISTS {$st}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "DROP TABLE IF EXISTS {$tt}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "RENAME TABLE {$legacy} TO {$view}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				update_option( 'mlountr_migration_error', time(), false );
+				return false;
+			}
+		}
+
+		// Compatibility view: same column names the v4 table had.
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"CREATE OR REPLACE VIEW {$view} AS
+			SELECT t.id AS id, s.hash AS hash, t.lang AS lang, s.context AS context,
+			       s.source AS source, t.translated AS translated, t.status AS status,
+			       t.updated_at AS updated_at, t.source_type AS source_type
+			FROM {$st} s JOIN {$tt} t ON t.string_id = s.id"
+		);
+
+		update_option( 'mlountr_db_version', '5' );
 
 		if ( class_exists( 'MLOUNTR_SEO' ) ) {
 			MLOUNTR_SEO::install();
 		}
+		return true;
+	}
+
+	/**
+	 * Move v4 rows into the two v5 tables, in id chunks, then validate counts.
+	 *
+	 * @param string $legacy        Old table name.
+	 * @param bool   $has_type_col  Whether the old table has source_type.
+	 * @return bool Success.
+	 */
+	private static function migrate_v4( $legacy, $has_type_col ) {
+		global $wpdb;
+		$st = self::strings_table();
+		$tt = self::translations_table();
+
+		$min = (int) $wpdb->get_var( "SELECT MIN(id) FROM {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$max = (int) $wpdb->get_var( "SELECT MAX(id) FROM {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $max ) {
+			return true; // empty table: nothing to move
+		}
+
+		$type_expr = $has_type_col ? 'source_type' : "'import'";
+		$step      = 20000;
+		for ( $start = $min; $start <= $max; $start += $step ) {
+			$end = $start + $step - 1;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query(
+				"INSERT IGNORE INTO {$st} (hash, source, context, created_at)
+				SELECT hash, source, context, updated_at FROM {$legacy}
+				WHERE id BETWEEN {$start} AND {$end}"
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query(
+				"INSERT IGNORE INTO {$tt} (string_id, lang, translated, status, source_type, updated_at)
+				SELECT s.id, t.lang, t.translated, t.status, {$type_expr}, t.updated_at
+				FROM {$legacy} t JOIN {$st} s ON s.hash = t.hash
+				WHERE t.id BETWEEN {$start} AND {$end}"
+			);
+		}
+
+		$old_rows   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$new_rows   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tt}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$old_hashes = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT hash) FROM {$legacy}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$new_hashes = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$st}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return ( $old_rows === $new_rows ) && ( $old_hashes === $new_hashes );
 	}
 
 	/**
 	 * Run upgrade on version drift.
 	 */
 	public static function maybe_upgrade() {
+		// Schema work must never run inside AJAX, REST or cron.
+		if ( ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'DOING_CRON' ) && DOING_CRON ) ) {
+			return;
+		}
 		if ( get_option( 'mlountr_db_version' ) !== self::DB_VERSION ) {
-			self::install();
+			if ( ! self::install() ) {
+				return; // migration rolled back: stay on the old schema
+			}
 		}
 	}
 
@@ -304,9 +531,10 @@ class MLOUNTR_Store {
 	 * @param string $translated Translation.
 	 * @param string $context    Context bucket.
 	 * @param int    $status     0 untranslated / 1 machine / 2 human.
+	 * @param bool   $force      Skip the junk-source guards (store-as-is paths).
 	 * @return int|false Row id.
 	 */
-	public static function put( $lang, $source, $translated, $context = 'content', $status = 2 ) {
+	public static function put( $lang, $source, $translated, $context = 'content', $status = 2, $force = false ) {
 		global $wpdb;
 
 		// The default language is the source: it must never carry translations.
@@ -315,20 +543,29 @@ class MLOUNTR_Store {
 		}
 
 		$source     = self::normalize( $source );
-		if ( self::looks_like_markup( $source ) || self::looks_like_code( $source ) || self::looks_like_code_blob( $source ) || self::looks_target_script( $source, $lang ) ) {
+		// The junk-source guards only apply when storing a translation.
+		// An empty value means "delete this row": blocking it would leave
+		// wrong-language rows (e.g. Chinese titles under Japanese) that the
+		// user can never remove, because the same guard rejects the cleanup.
+		if ( ! $force
+			&& '' !== trim( (string) $translated )
+			&& ( self::looks_like_markup( $source ) || self::looks_like_code( $source ) || self::looks_like_code_blob( $source ) || self::looks_target_script( $source, $lang ) )
+		) {
 			return false; // Raw HTML, model/SKU codes, JS blobs and translated text are never sources.
 		}
 		$translated = (string) $translated;
 		$status     = $translated === '' ? 0 : (int) $status;
 		$hash       = self::hash( $source );
-		$table      = self::table();
+		$tt         = self::translations_table();
+		$string_id  = self::ensure_string( $hash, $source, $context );
 
 		// Empty value = "untranslate": drop the row so the source shows again.
 		if ( '' === trim( $translated ) ) {
 			if ( class_exists( 'MLOUNTR_Cache' ) ) {
 				MLOUNTR_Cache::mark_dirty( $lang );
 			}
-			$wpdb->delete( $table, array( 'hash' => $hash, 'lang' => $lang ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->delete( $tt, array( 'string_id' => $string_id, 'lang' => $lang ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			self::gc_strings();
 			return true;
 		}
 
@@ -337,14 +574,12 @@ class MLOUNTR_Store {
 		}
 
 		$sql = $wpdb->prepare(
-			"INSERT INTO {$table} (hash, lang, context, source, translated, status, updated_at)
-			 VALUES (%s, %s, %s, %s, %s, %d, %s)
+			"INSERT INTO {$tt} (string_id, lang, translated, status, source_type, updated_at)
+			 VALUES (%d, %s, %s, %d, 'editor', %s)
 			 ON DUPLICATE KEY UPDATE translated = VALUES(translated), status = VALUES(status),
-				context = VALUES(context), updated_at = VALUES(updated_at)",
-			$hash,
+				updated_at = VALUES(updated_at)",
+			$string_id,
 			$lang,
-			$context,
-			$source,
 			$translated,
 			$status,
 			current_time( 'mysql' )
@@ -355,7 +590,7 @@ class MLOUNTR_Store {
 		if ( false === $ok ) {
 			return false;
 		}
-		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE hash = %s AND lang = %s", $hash, $lang ) );
+		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tt} WHERE string_id = %d AND lang = %s", $string_id, $lang ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		/**
 		 * Fires after one translation was stored.
 		 *
@@ -673,14 +908,16 @@ class MLOUNTR_Store {
 			return false; // A translated paragraph is never a source block.
 		}
 
-		$table = self::table();
 		$hash  = md5( 'block:' . $text );
+		$tt    = self::translations_table();
+		$st    = self::strings_table();
 
 		wp_cache_delete( 'mlountr_blk_' . $lang . '_' . $hash, 'mloun_translate' );
 
-		$id = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$string_id = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE hash = %s AND lang = %s AND context = 'block' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT t.id FROM {$tt} t JOIN {$st} s ON s.id = t.string_id
+				WHERE s.hash = %s AND t.lang = %s AND s.context = 'block' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$hash,
 				$lang
 			)
@@ -694,14 +931,15 @@ class MLOUNTR_Store {
 
 		$wpdb->suppress_errors( true );
 
-		if ( $id ) {
-			$wpdb->update( $table, $data, array( 'id' => (int) $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $string_id ) {
+			$wpdb->update( $tt, $data, array( 'id' => (int) $string_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		} else {
-			$data['hash']    = $hash;
-			$data['lang']    = $lang;
-			$data['context'] = 'block';
-			$data['source']  = $text;
-			$wpdb->insert( $table, $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$sid = self::ensure_string( $hash, $text, 'block' );
+			if ( $sid ) {
+				$data['string_id'] = $sid;
+				$data['lang']      = $lang;
+				$wpdb->insert( $tt, $data ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
 		}
 
 		$wpdb->suppress_errors( false );
@@ -719,10 +957,12 @@ class MLOUNTR_Store {
 	 */
 	public static function block_purge( $lang ) {
 		global $wpdb;
-		$table = self::table();
-		$n     = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->prepare( "DELETE FROM {$table} WHERE lang = %s AND context = 'block'", $lang ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$tt = self::translations_table();
+		$st = self::strings_table();
+		$n  = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare( "DELETE FROM {$tt} WHERE lang = %s AND string_id IN (SELECT id FROM {$st} WHERE context = 'block')", $lang ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
+		self::gc_strings();
 
 		return (int) $n;
 	}
@@ -770,17 +1010,18 @@ class MLOUNTR_Store {
 		if ( '' === trim( $text ) ) {
 			return 0;
 		}
-		$table = self::table();
-		$hash  = md5( 'block:' . $text );
+		$tt   = self::translations_table();
+		$st   = self::strings_table();
+		$hash = md5( 'block:' . $text );
 		wp_cache_delete( 'mlountr_blk_' . $lang . '_' . $hash, 'mloun_translate' );
-		$n = $wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$table,
-			array(
-				'hash'    => $hash,
-				'lang'    => $lang,
-				'context' => 'block',
+		$n = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->prepare(
+				"DELETE FROM {$tt} WHERE lang = %s AND string_id IN (SELECT id FROM {$st} WHERE hash = %s AND context = 'block')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$lang,
+				$hash
 			)
 		);
+		self::gc_strings();
 		if ( $n ) {
 			self::flush( $lang );
 		}
@@ -934,20 +1175,22 @@ class MLOUNTR_Store {
 	 */
 	public static function cleanup( $lang, $scope ) {
 		global $wpdb;
-		$table = self::table();
+		$tt    = self::translations_table();
+		$st    = self::strings_table();
 		$base  = "lang = %s AND status = 0 AND ( translated IS NULL OR translated = '' )";
 
 		if ( 'gettext' === $scope ) {
-			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND context LIKE %s", $lang, 'gettext:%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql = $wpdb->prepare( "DELETE FROM {$tt} WHERE {$base} AND string_id IN (SELECT id FROM {$st} WHERE context LIKE %s)", $lang, 'gettext:%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'html' === $scope ) {
-			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND TRIM(source) LIKE %s", $lang, '<%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql = $wpdb->prepare( "DELETE FROM {$tt} WHERE {$base} AND string_id IN (SELECT id FROM {$st} WHERE TRIM(source) LIKE %s)", $lang, '<%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'target' === $scope ) {
 			$ids     = self::target_source_ids( $lang );
 			$deleted = 0;
 			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
 				$in = implode( ',', array_map( 'intval', $chunk ) );
-				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+				$deleted += (int) $wpdb->query( "DELETE FROM {$tt} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
 			}
+			self::gc_strings();
 			self::flush( $lang );
 			return $deleted;
 		} elseif ( 'wronglang' === $scope ) {
@@ -958,29 +1201,49 @@ class MLOUNTR_Store {
 			$deleted = 0;
 			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
 				$in = implode( ',', array_map( 'intval', $chunk ) );
-				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+				$deleted += (int) $wpdb->query( "DELETE FROM {$tt} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
 			}
+			self::gc_strings();
 			self::flush( $lang );
 			return $deleted;
+		} elseif ( 'align' === $scope ) {
+			// Insert an empty row for every source string missing in this
+			// language. Legacy rows were created per language at different
+			// times, so totals drifted apart; after aligning, every target
+			// language covers the same source set. Existing rows are kept.
+			$inserted = (int) $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$tt} (string_id, lang, translated, status, source_type, updated_at)
+					 SELECT s.id, %s, '', 0, 'align', %s FROM {$st} s
+					 WHERE NOT EXISTS (SELECT 1 FROM {$tt} t WHERE t.string_id = s.id AND t.lang = %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$lang,
+					current_time( 'mysql' ),
+					$lang
+				)
+			);
+			self::flush( $lang );
+			return $inserted;
 		} elseif ( 'js' === $scope ) {
 			$ids = self::code_blob_ids( $lang );
 			$deleted = 0;
 			foreach ( array_chunk( $ids, 200 ) as $chunk ) {
 				$in = implode( ',', array_map( 'intval', $chunk ) );
-				$deleted += (int) $wpdb->query( "DELETE FROM {$table} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+				$deleted += (int) $wpdb->query( "DELETE FROM {$tt} WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
 			}
+			self::gc_strings();
 			self::flush( $lang );
 			return $deleted;
 		} elseif ( 'code' === $scope ) {
 			// Case-sensitive ASCII code pattern (MySQL/MariaDB REGEXP on binary string).
-			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE lang = %s AND CHAR_LENGTH(source) BETWEEN 4 AND 40 AND BINARY source REGEXP %s AND BINARY source REGEXP %s AND BINARY source REGEXP %s", $lang, '^[A-Z0-9][A-Z0-9._/-]*$', '[0-9]', '[A-Z]' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql = $wpdb->prepare( "DELETE FROM {$tt} WHERE lang = %s AND string_id IN (SELECT id FROM {$st} WHERE CHAR_LENGTH(source) BETWEEN 4 AND 40 AND BINARY source REGEXP %s AND BINARY source REGEXP %s AND BINARY source REGEXP %s)", $lang, '^[A-Z0-9][A-Z0-9._/-]*$', '[0-9]', '[A-Z]' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'long' === $scope ) {
-			$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE {$base} AND CHAR_LENGTH(source) > 300", $lang ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$sql = $wpdb->prepare( "DELETE FROM {$tt} WHERE {$base} AND string_id IN (SELECT id FROM {$st} WHERE CHAR_LENGTH(source) > 300)", $lang ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} else {
 			return 0;
 		}
 
 		$deleted = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+		self::gc_strings();
 		self::flush( $lang );
 
 		return (int) $deleted;
@@ -1041,9 +1304,10 @@ class MLOUNTR_Store {
 	 */
 	public static function delete_lang( $lang ) {
 		global $wpdb;
-		$table = self::table();
+		$tt = self::translations_table();
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$n = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE lang = %s", $lang ) );
+		$n = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$tt} WHERE lang = %s", $lang ) );
+		self::gc_strings();
 		wp_cache_delete( 'mlountr_map_' . $lang, 'mloun_translate' );
 		return $n;
 	}
@@ -1102,14 +1366,28 @@ class MLOUNTR_Store {
 	 * @return int
 	 */
 	public static function bulk_miss( $lang, array $items, $type = 'editor' ) {
+		return self::bulk_miss_langs( array( $lang ), $items, $type );
+	}
+
+	/**
+	 * Batch-insert discovered strings for several languages at once. The
+	 * source is stored once (shared across languages); every language gets
+	 * its own pending translation row. Used by the scanner so one crawl of
+	 * the default-language site feeds every target dictionary.
+	 *
+	 * @param array  $langs Languages.
+	 * @param array  $items List of array( s, c ).
+	 * @param string $type  Discovery source (scan/editor/import/manual).
+	 * @return int
+	 */
+	public static function bulk_miss_langs( array $langs, array $items, $type = 'editor' ) {
 		global $wpdb;
-		if ( ! $items ) {
+		$langs = array_values( array_filter( array_map( 'strval', $langs ) ) );
+		if ( ! $items || ! $langs ) {
 			return 0;
 		}
-		$table = self::table();
-		$now   = current_time( 'mysql' );
-		$rows  = array();
-		$vals  = array();
+		$tt  = self::translations_table();
+		$now = current_time( 'mysql' );
 
 		// A scan of a translated page sees translated text. If that text is
 		// already a translation in this language it must not become a source.
@@ -1119,7 +1397,8 @@ class MLOUNTR_Store {
 			$sources[] = (string) $item['s'];
 		}
 		if ( $sources ) {
-			$in   = implode( ',', array_fill( 0, count( $sources ), '%s' ) );
+			$in    = implode( ',', array_fill( 0, count( $sources ), '%s' ) );
+			$table = self::table();
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery
 			$known = $wpdb->get_col( $wpdb->prepare( "SELECT translated FROM {$table} WHERE translated <> '' AND translated IN ( {$in} )", $sources ) );
 			if ( $known ) {
@@ -1135,34 +1414,37 @@ class MLOUNTR_Store {
 			}
 		}
 
-		$type    = in_array( (string) $type, array( 'scan', 'editor', 'import', 'manual' ), true ) ? (string) $type : 'editor';
-		$has_col = self::has_type_column();
+		$type = in_array( (string) $type, array( 'scan', 'editor', 'import', 'manual' ), true ) ? (string) $type : 'editor';
 
+		// Strings first: one row per unique source, shared by all languages.
+		$ids = array();
 		foreach ( $probe as $item ) {
-			if ( $has_col ) {
-				$rows[] = '(%s,%s,%s,%s,%s,%d,%s,%s)';
-				array_push( $vals, self::hash( $item['s'] ), $lang, $item['c'], $item['s'], '', 0, $now, $type );
-			} else {
-				$rows[] = '(%s,%s,%s,%s,%s,%d,%s)';
-				array_push( $vals, self::hash( $item['s'] ), $lang, $item['c'], $item['s'], '', 0, $now );
-			}
+			$hash         = self::hash( $item['s'] );
+			$ids[ $hash ] = self::ensure_string( $hash, $item['s'], isset( $item['c'] ) ? $item['c'] : 'content' );
 		}
 
 		if ( class_exists( 'MLOUNTR_Cache' ) ) {
-			MLOUNTR_Cache::mark_dirty( $lang );
+			foreach ( $langs as $lang ) {
+				MLOUNTR_Cache::mark_dirty( $lang );
+			}
 		}
 
-		$cols = $has_col ? ',source_type' : '';
-		$sql  = "INSERT INTO {$table} (hash,lang,context,source,translated,status,updated_at{$cols}) VALUES "
-			. implode( ',', $rows )
-			. ' ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)';
+		$written = 0;
+		foreach ( $langs as $lang ) {
+			$rows = array();
+			$vals = array();
+			foreach ( $ids as $hash => $string_id ) {
+				$rows[] = '(%d,%s,%s,%d,%s,%s)';
+				array_push( $vals, $string_id, $lang, '', 0, $type, $now );
+			}
+			$sql = "INSERT INTO {$tt} (string_id,lang,translated,status,source_type,updated_at) VALUES "
+				. implode( ',', $rows )
+				. ' ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)';
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above.
-		return (int) $wpdb->query( $wpdb->prepare( $sql, $vals ) );
-		if ( ! $res && $wpdb->last_error ) {
-			set_transient( 'mlountr_last_sql', array( 'err' => $wpdb->last_error, 'sql' => substr( $sql, 0, 120 ) ), 600 );
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- placeholders built above.
+			$written += (int) $wpdb->query( $wpdb->prepare( $sql, $vals ) );
 		}
-		return (int) $res;
+		return $written;
 	}
 
 	/**
