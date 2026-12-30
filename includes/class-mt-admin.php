@@ -463,34 +463,56 @@ class MLOUNTR_Admin {
 					}
 					scope.addEventListener( 'change', label );
 
-					var runHalt = false, runDone = 0;
+					var runHalt = false, runLang = '', runCtx = '';
 					stop.addEventListener( 'click', function () { runHalt = true; } );
+					function pollJob( r ) {
+						if ( r && r.code && r.message ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent = r.message; return;
+						}
+						var d = ( r && r.data ) ? r.data : r;
+						if ( ! d || 'none' === d.status ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent = 'Nothing to translate.'; return;
+						}
+						if ( 'done' === d.status ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent = 'Done — ' + d.total + ' string(s) machine-translated.';
+							setTimeout( function () { window.location.reload(); }, 700 ); return;
+						}
+						if ( 'failed' === d.status ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent = 'Stopped: ' + ( d.message || 'unrecoverable error' ) + ' The remaining strings stay under Untranslated for manual handling.'; return;
+						}
+						if ( 'paused_quota' === d.status ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent = 'Paused: ' + ( d.message || 'daily quota used up' ) + ' The job resumes automatically when quota is available again.'; return;
+						}
+						out.textContent = 'Translating ' + ( d.total - d.remaining ) + ' / ' + d.total + ' · remaining ' + d.remaining;
+						if ( runHalt ) {
+							btn.disabled = false; stop.style.display = 'none';
+							out.textContent += ' — polling stopped. The job keeps running in the background; reopen this page to watch it.'; return;
+						}
+						setTimeout( function () {
+							fetch( MT.restUrl + 'translate-job?lang=' + encodeURIComponent( runLang ) + '&context=' + encodeURIComponent( runCtx ), {
+								headers: { 'X-WP-Nonce': MT.nonce }
+							} ).then( function ( r ) { return r.json(); } ).then( pollJob )
+							  .catch( function () { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Failed.'; } );
+						}, 2500 );
+					}
 					btn.addEventListener( 'click', function () {
 						if ( btn.disabled ) { return; }
 						if ( ! MT ) { out.textContent = 'Not ready, reload the page.'; return; }
-						runHalt = false; runDone = 0;
+						runHalt = false;
+						runLang = btn.getAttribute( 'data-lang' ); runCtx = scope.value;
 						btn.disabled = true; stop.style.display = '';
-						( function step() {
-							if ( runHalt ) { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Stopped. Translated ' + runDone + '.'; return; }
-							fetch( MT.restUrl + 'translate-pending', {
-								method: 'POST',
-								headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': MT.nonce },
-								body: JSON.stringify( { lang: btn.getAttribute( 'data-lang' ), limit: 20, context: scope.value } )
-							} ).then( function ( r ) { return r.json(); } ).then( function ( r ) {
-								if ( r && r.code && r.message ) {
-									// WP_Error shape — e.g. the daily quota is used up.
-									// Surface the real reason instead of a fake "remaining 0".
-									btn.disabled = false; stop.style.display = 'none';
-									out.textContent = r.message;
-									return;
-								}
-								var d = ( r && r.data ) ? r.data : r;
-								runDone += ( d && d.translated ) ? d.translated : 0;
-								out.textContent = 'Translated ' + runDone + ' | remaining ' + ( ( d && d.remaining ) || 0 );
-								if ( d && d.stuck ) { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Stopped: ' + d.stuck + ' string(s) could not be saved. They are listed under Untranslated — delete or translate them by hand.'; return; }
-								if ( d && d.remaining > 0 ) { setTimeout( step, 200 ); } else { btn.disabled = false; stop.style.display = 'none'; setTimeout( function () { window.location.reload(); }, 700 ); }
-							} ).catch( function () { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Failed.'; } );
-						} )();
+						out.textContent = 'Starting…';
+						fetch( MT.restUrl + 'translate-job', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': MT.nonce },
+							body: JSON.stringify( { lang: runLang, context: runCtx } )
+						} ).then( function ( r ) { return r.json(); } ).then( pollJob )
+						  .catch( function () { btn.disabled = false; stop.style.display = 'none'; out.textContent = 'Failed to start.'; } );
 					} );
 				}
 

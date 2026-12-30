@@ -611,7 +611,7 @@ class MLOUNTR_Scan {
 		foreach ( $inserts as $lang => $rows_in ) {
 			foreach ( $rows_in as $item ) {
 				if ( ! isset( $string_ids[ $item['hash'] ] ) ) {
-					$string_ids[ $item['hash'] ] = MLOUNTR_Store::ensure_string_public( $item['hash'], $item['src'], $item['ctx'] );
+					$string_ids[ $item['hash'] ] = MLOUNTR_Store::ensure_string( $item['hash'], $item['src'], $item['ctx'] );
 				}
 			}
 		}

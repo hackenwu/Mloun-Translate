@@ -3,7 +3,7 @@
  * Plugin Name:       Mloun Translate
  * Plugin URI:        https://wordpress.org/plugins/mloun-translate/
  * Description:       Add extra languages without duplicating content — translations live in a dictionary and render at runtime, with a front-end visual editor.
- * Version: 0.99.243
+ * Version: 0.99.246
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Mloun
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MLOUNTR_DB_VERSION', '5' );
-define( 'MLOUNTR_VERSION', '0.99.243' );
+define( 'MLOUNTR_VERSION', '0.99.246' );
 define( 'MLOUNTR_FILE', __FILE__ );
 define( 'MLOUNTR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLOUNTR_URL', plugin_dir_url( __FILE__ ) );
@@ -69,6 +69,7 @@ require_once MLOUNTR_DIR . 'includes/class-mt-seo.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-forms.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-editor.php';
 require_once MLOUNTR_DIR . 'includes/class-mt-rest.php';
+require_once MLOUNTR_DIR . 'includes/class-mt-jobs.php';
 // Image ALT text: WordPress renders <img> via wp_get_attachment_image(), which
 // never passes through the HTML buffer, so translate the attributes directly.
 add_filter( 'wp_get_attachment_image_attributes', array( 'MLOUNTR_Translator', 'image_attributes' ), 10, 3 );
@@ -215,6 +216,7 @@ function mlountr_load_bundled_translations() {
 function mlountr_bootstrap() {
 	add_action( 'admin_init', 'mlountr_load_bundled_translations', 1 );
 	MLOUNTR_Router::init();
+	MLOUNTR_Jobs::init();
 	MLOUNTR_Router::detect();
 	MLOUNTR_Translator::init();
 	MLOUNTR_Auto::init();

@@ -207,6 +207,23 @@ class MLOUNTR_Router {
 				return;
 			}
 		}
+
+		// No prefix: let PRO map a per-language domain (es.example.com) onto
+		// its language. The path is already the canonical one, no rewrite.
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_HOST'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parsed for comparison only, never printed.
+		$host = (string) preg_replace( '/:\d+$/', '', $host );
+		/**
+		 * Filters the language implied by the request host.
+		 *
+		 * PRO maps per-language domains onto their language here.
+		 *
+		 * @param string $lang Detected language code, '' when unknown.
+		 * @param string $host Request host, lower case, no port.
+		 */
+		$host_lang = (string) apply_filters( 'mlountr_host_lang', '', $host );
+		if ( '' !== $host_lang && in_array( $host_lang, MLOUNTR_Languages::targets(), true ) ) {
+			self::$lang = $host_lang;
+		}
 	}
 
 	/**
@@ -255,6 +272,15 @@ class MLOUNTR_Router {
 			/** This filter is documented in includes/class-mt-router.php */
 			$rest = (string) apply_filters( 'mlountr_resolve_slug', $rest, self::$lang );
 			$_SERVER['REQUEST_URI'] = preg_replace( '/[^A-Za-z0-9\-._~!$&\'()*+,;=:@\/?%\[\]#]/', '', $base . $rest . $query );
+		}
+
+		// No prefix: fall back to a PRO per-language domain, see detect().
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_HOST'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parsed for comparison only, never printed.
+		$host = (string) preg_replace( '/:\d+$/', '', $host );
+		/** This filter is documented in includes/class-mt-router.php */
+		$host_lang = (string) apply_filters( 'mlountr_host_lang', '', $host );
+		if ( '' !== $host_lang && in_array( $host_lang, MLOUNTR_Languages::targets(), true ) ) {
+			self::$lang = $host_lang;
 		}
 
 		self::$detected = true;
@@ -370,6 +396,24 @@ class MLOUNTR_Router {
 	 */
 	public static function add_prefix( $url ) {
 		$lang = self::current();
+
+		// PRO: a language bound to its own domain gets that host, no prefix.
+		$bound = (string) apply_filters( 'mlountr_lang_host', '', $lang );
+		if ( '' !== $bound ) {
+			$parts = wp_parse_url( $url );
+			if ( empty( $parts['host'] ) ) {
+				return $url;
+			}
+			$path = isset( $parts['path'] ) ? (string) $parts['path'] : '/';
+			$path = preg_replace( '#/+#', '/', $path );
+			$out  = ( isset( $parts['scheme'] ) ? $parts['scheme'] . '://' : '//' ) . $bound;
+			$out .= ( isset( $parts['port'] ) && false === strpos( $bound, ':' ) ) ? ':' . $parts['port'] : '';
+			$out .= $path;
+			$out .= isset( $parts['query'] ) ? '?' . $parts['query'] : '';
+			$out .= isset( $parts['fragment'] ) ? '#' . $parts['fragment'] : '';
+			return $out;
+		}
+
 		if ( MLOUNTR_Languages::is_default( $lang ) ) {
 			return $url;
 		}
@@ -444,9 +488,19 @@ class MLOUNTR_Router {
 		$rel = (string) apply_filters( 'mlountr_slug_map', $rel, $lang, $current );
 
 		if ( MLOUNTR_Languages::is_default( $lang ) ) {
-			return $home_base . $rel . $query;
+			$url = $home_base . $rel . $query;
+		} else {
+			$url = $home_base . '/' . $lang . ( '/' === $rel ? '/' : $rel ) . $query;
 		}
-		return $home_base . '/' . $lang . ( '/' === $rel ? '/' : $rel ) . $query;
+
+		// PRO: a language bound to its own domain serves from that host
+		// without the path prefix.
+		$bound = (string) apply_filters( 'mlountr_lang_host', '', $lang );
+		if ( '' !== $bound ) {
+			$scheme = is_ssl() ? 'https' : 'http';
+			$url    = $scheme . '://' . $bound . ( '/' === $rel ? '/' : $rel ) . $query;
+		}
+		return $url;
 	}
 
 	/**

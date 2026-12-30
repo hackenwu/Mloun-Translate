@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.243
+Stable tag: 0.99.246
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,21 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.246 =
+
+* Fix: Load theme strings / Load plugin strings on the Translations interface silently imported nothing since 0.99.243. Catalog import called a non-existent store method, so the REST request died before any catalog string was saved and Write language packs (.mo) had nothing to export.
+* Fix: after Write language packs (.mo) on the interface, the catalogue table kept showing stale pack names and sizes (a fresh export never updated the stored result, and a result from another language was shown for the language being viewed).
+* Fix: clear the remaining Plugin Check warnings in the server-side translation queue (direct database query annotations).
+
+= 0.99.245 =
+
+* New server-side translation queue: the Content tab now starts a background job (REST `POST /translate-job`, status via `GET /translate-job`) instead of driving translation from the browser. Jobs persist server-side, survive a closed browser (WP-Cron keeps them running), retry provider errors, stop cleanly when the daily quota is used up and resume automatically once quota is available, and give up on strings that cannot be saved so they can be handled under Untranslated.
+* The one-batch machine-translation REST endpoint (`/translate-pending`) is unchanged for backward compatibility.
+
+= 0.99.244 =
+
+* Extensibility: new `mlountr_host_lang` filter lets an addon map a per-language domain (e.g. es.example.com) onto its language, and `mlountr_lang_host` lets it rewrite language URLs onto the bound domain. No behavior change on its own.
 
 = 0.99.243 =
 

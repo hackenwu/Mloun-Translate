@@ -1,159 +1,31 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Mloun Translate 0.99.163\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mloun-translate/\n"
-"POT-Creation-Date: 2026-12-03 00:00+0000\n"
-"PO-Revision-Date: 2026-12-03 00:00+0000\n"
-"Last-Translator: Mloun <sales@mloun.com>\n"
-"Language-Team: Chinese (Simplified)\n"
+"Project-Id-Version: Mloun Translate 0.99.245\n"
+"Report-Msgid-Bugs-To: https://mloun.com/\n"
+"POT-Creation-Date: 2026-12-27 12:43+0000\n"
+"PO-Revision-Date: 2026-12-27 12:43+0000\n"
+"Last-Translator: Foshan Mloun Technology <sales@mloun.com>\n"
+"Language-Team: Mloun\n"
 "Language: zh_CN\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Textdomain-Support: yes\n"
-"X-Domain: mloun-translate\n"
 
-msgid "✓ Set"
-msgstr "✓ 已设置"
+msgid " skipped"
+msgstr " 条"
 
-msgid "Not set"
-msgstr "未设置"
+msgid " written"
+msgstr " 条"
 
-msgid "Choose image"
-msgstr "选择图片"
+msgid " · reloading…"
+msgstr " · 刷新中…"
 
-msgid "Restore original"
-msgstr "恢复原图"
+msgid " · skipped "
+msgstr " · 跳过 "
 
-msgid "Image updated"
-msgstr "图片已更新"
-
-msgid "Save failed: %s"
-msgstr "保存失败：%s"
-
-msgid "Loading…"
-msgstr "加载中…"
-
-msgid "No images found"
-msgstr "没有找到图片"
-
-msgid "Load failed — please refresh the page"
-msgstr "加载失败，请刷新页面"
-
-msgid "Uploading…"
-msgstr "上传中…"
-
-msgid "Upload failed"
-msgstr "上传失败"
-
-msgid "Search images…"
-msgstr "搜索图片…"
-
-msgid "Upload"
-msgstr "上传"
-
-msgid "Use this image"
-msgstr "使用这张图片"
-
-msgid "Choosing an image saves it immediately and only affects the language being edited; exit the editor to see it on the front-end."
-msgstr "选择图片后立即保存，只影响当前编辑的语言；退出编辑回到前台即可看到。"
-
-msgid "Source language (%s)"
-msgstr "源语言（%s）"
-
-msgid "Title"
-msgstr "标题"
-
-msgid "Description"
-msgstr "描述"
-
-msgid "Auto translate"
-msgstr "机器翻译"
-
-msgid "Translating…"
-msgstr "翻译中…"
-
-msgid "Machine translation failed: no provider configured"
-msgstr "翻译失败：未配置翻译服务"
-
-msgid "Machine translation filled in — review it, then save"
-msgstr "已填入机器翻译，检查后点保存"
-
-msgid "Machine translation failed"
-msgstr "翻译失败"
-
-msgid "SEO saved"
-msgstr "SEO 已保存"
-
-msgid "SEO title / description"
-msgstr "SEO 标题 / 描述"
-
-msgid "Set <code>&lt;title&gt;</code> and meta description per language. Leave it empty to use the translated page title automatically; the default language keeps the site settings."
-msgstr "每种语言单独设置 <code>&lt;title&gt;</code> 与 meta description。留空则该语言自动使用翻译后的页面标题；默认语言保持网站原有设置。"
-
-msgid "Recommended: title ≤ 60 characters, description ≤ 160 characters"
-msgstr "建议：标题 ≤ 60 字符，描述 ≤ 160 字符"
-
-msgid "Enter %s translation…"
-msgstr "输入 %s 译文…"
-
-msgid "Full segment · %s"
-msgstr "整段 · %s"
-
-msgid "Translation (keep formatting tags such as <strong>)"
-msgstr "译文（保留 <strong> 等格式标签）"
-
-msgid "Translation"
-msgstr "译文"
-
-msgid "Full-segment translation — keep the tags as they are"
-msgstr "整段译文，格式标签原样保留"
-
-msgid "Full-segment translation"
-msgstr "整段译文"
-
-msgid "Translate whole segment"
-msgstr "机翻整段"
-
-msgid "Edit only this string"
-msgstr "只改这一句"
-
-msgid "Source code"
-msgstr "源码"
-
-msgid "Translated — the tag count changed, please check"
-msgstr "已翻译，但标签数量有变化，请检查"
-
-msgid "Translated — review it, then save"
-msgstr "已翻译，检查后点保存"
-
-msgid "Machine translation failed: %s"
-msgstr "机翻失败：%s"
-
-msgid "Translation cleared — original restored"
-msgstr "已清空译文，已恢复原文"
-
-msgid "Saved — page updated"
-msgstr "已保存，页面已更新"
-
-msgid "Expand to full segment ▸"
-msgstr "扩展为整段 ▸"
-
-msgid "Saved (%d languages)"
-msgstr "已保存（%d 种语言）"
-
-msgid "There is no translatable text here"
-msgstr "这里没有可翻译的文字"
-
-msgid "Edit translation"
-msgstr "编辑翻译"
-
-msgid "Could not open the editor for this element"
-msgstr "无法打开该元素的编辑器"
-
-msgid "Source text is empty — nothing to save"
-msgstr "源文本为空——没有可保存的内容"
+msgid " · written "
+msgstr " · 写入 "
 
 msgid "%1$d strings · %2$d to translate"
 msgstr "本页 %1$d 条 · %2$d 条待译"
@@ -161,68 +33,20 @@ msgstr "本页 %1$d 条 · %2$d 条待译"
 msgid "%1$d strings · all translated"
 msgstr "本页 %1$d 条 · 全部已译"
 
-msgid "Scan mode: click any text to translate it"
-msgstr "扫描模式：点击任意文字即可翻译"
+msgid "%1$s of %2$s strings"
+msgstr "%1$s / %2$s 条字符串"
 
-msgid "Scan mode off"
-msgstr "已退出扫描模式"
+msgid "%1$s — %2$s to translate of %3$s (%4$s chars)"
+msgstr "%1$s — 待译 %2$s / 共 %3$s（%4$s 字符）"
 
-msgid "Nothing left to translate on this page"
-msgstr "本页没有待译字符串"
+msgid "%d / page"
+msgstr "每页 %d 条"
 
-msgid "Machine translation finished: %d new · refresh to see everything"
-msgstr "机翻完成：新增 %d 条 · 部分内容需刷新后才会全部显示"
+msgid "%s characters used today"
+msgstr "今日已用 %s 字符"
 
-msgid "Refresh page"
-msgstr "刷新页面"
-
-msgid "Translating… %1$d / %2$d done"
-msgstr "正在机翻… 已完成 %1$d / %2$d 条"
-
-msgid "Machine translation finished: the provider returned nothing (0 / %d) — check the provider and API key under Auto translation"
-msgstr "机翻结束：服务商没有返回内容（0 / %d 条）· 请检查 Auto translation 里的服务商与密钥"
-
-msgid "Close"
-msgstr "关闭"
-
-msgid "Scan mode"
-msgstr "扫描模式"
-
-msgid "Auto translate page"
-msgstr "机翻整页"
-
-msgid "Manager"
-msgstr "管理"
-
-msgid "Exit editor"
-msgstr "退出编辑"
-
-msgid "Translate"
-msgstr "翻译"
-
-msgid "Source"
-msgstr "原文"
-
-msgid "Save"
-msgstr "保存"
-
-msgid "Image"
-msgstr "图片"
-
-msgid "ALT text"
-msgstr "ALT 文本"
-
-msgid "Save all"
-msgstr "全部保存"
-
-msgid "Translate into %s"
-msgstr "翻译为 %s"
-
-msgid "Translation manager"
-msgstr "翻译管理"
-
-msgid "Google: no translations in the response"
-msgstr "Google：响应里没有 translations"
+msgid "%s strings"
+msgstr "%s 条字符串"
 
 msgid "%s: API key is missing"
 msgstr "%s：未填写 API Key"
@@ -233,104 +57,1094 @@ msgstr "%s：空响应"
 msgid "%s: the response is not a JSON array"
 msgstr "%s：返回内容不是 JSON 数组"
 
-msgid "Done"
-msgstr "完成"
-
-msgid " · written "
-msgstr " · 写入 "
-
-msgid " · skipped "
-msgstr " · 跳过 "
-
-msgid "Import finished: "
-msgstr "导入完成：写入 "
-
-msgid " written"
-msgstr " 条"
-
 msgid ", "
 msgstr "，跳过 "
 
-msgid " skipped"
-msgstr " 条"
-
-msgid " · reloading…"
-msgstr " · 刷新中…"
-
-msgid "Import failed: "
-msgstr "导入失败："
-
-msgid "Removed %d default-language rows"
-msgstr "已清理默认语言行 %d 条"
-
-msgid "Cleared %d cache files"
-msgstr "已清理 %d 个缓存文件"
-
-msgid "“Admin only” flags saved"
-msgstr "已保存「仅后台」标记"
-
-msgid "Exported %1$d .mo files with %2$d strings (%3$s)"
-msgstr "已导出 %1$d 个 .mo 文件，共 %2$d 条（%3$s）"
-
-msgid "Legacy import finished (%1$s): %2$d written, %3$d skipped"
-msgstr "历史翻译导入完成（%1$s）：写入 %2$d 条，跳过 %3$d 条"
-
-msgid "No matching legacy translation table found"
-msgstr "未找到对应的历史翻译数据表"
-
-msgid "Rebuilt — %d translations in total"
-msgstr "已重建，共 %d 条译文"
-
-msgid "Translating this page…"
-msgstr "正在翻译本页…"
-
-msgid "Select at least one language first"
-msgstr "请先勾选语言"
-
-msgid "Adding…"
-msgstr "添加中…"
-
-msgid "Add failed"
-msgstr "添加失败"
-
-msgid "Request failed — please refresh the page and try again"
-msgstr "请求失败，请刷新页面重试"
-
-msgid "Full segment"
-msgstr "整段"
-
-msgid "Split into fragments"
-msgstr "分段编辑"
+msgid "0 = unlimited. Once the limit is reached all machine translation stops, so a runaway batch cannot run up a bill. Resets at 00:00 UTC."
+msgstr "0 = 不限量。达到限额后所有机器翻译停止，失控的批量任务不会产生巨额账单。每天 00:00 UTC 重置。"
 
 msgid "A full-segment translation is active and takes priority. Save the fragments you need below, then choose “Use fragment translations” to show them on the page."
 msgstr "当前已有整段译文且整段优先。请先在下方保存需要的分段译文，然后点「改用分段译文」在页面显示。"
 
-msgid "Use fragment translations"
-msgstr "改用分段译文"
+msgid "ALT text"
+msgstr "ALT 文本"
+
+msgid "Add failed"
+msgstr "添加失败"
+
+msgid "Add to menu"
+msgstr "添加到菜单"
+
+msgid "Added %d rows to align languages"
+msgstr "已添加 %d 行以对齐语言"
+
+msgid "Adding…"
+msgstr "添加中…"
+
+msgid "Admin layer not loaded."
+msgstr "管理界面未加载。"
+
+msgid "Administrators only — visitors never trigger it, so the provider bill stays under control. The page renders immediately with the existing translations, the missing ones are sent in small batches (30 per request, 90 per page view) and the page reloads once when they are stored."
+msgstr "仅管理员触发——访客不会触发翻译，服务商账单始终可控。页面立即用已有译文渲染，缺失的字符串分小批量发送（每请求 30 条、每页面浏览 90 条），保存完成后页面自动刷新一次。"
+
+msgid "Align language rows"
+msgstr "对齐语言行"
+
+msgid "All content"
+msgstr "全部内容"
+
+msgid "All contexts"
+msgstr "全部上下文"
+
+msgid "All selected languages are already in this menu."
+msgstr "所选语言均已在该菜单中。"
+
+msgid "Also switch the WordPress language pack. Off by default: theme/plugin translation packs take over UI strings."
+msgstr "同时切换 WordPress 语言包。默认关闭：主题/插件语言包负责界面字符串。"
+
+msgid "Also translate numbers, prices and units (off: they stay exactly as written)."
+msgstr "同时翻译数字、价格和单位（关闭时保持原样）。"
+
+msgid "Any status"
+msgstr "任意状态"
+
+msgid "Appearance → Menus"
+msgstr "外观 → 菜单"
+
+msgid "Auto translate"
+msgstr "机器翻译"
+
+msgid "Auto translate page"
+msgstr "机翻整页"
+
+msgid "Auto translation"
+msgstr "自动翻译"
+
+msgid "Back"
+msgstr "返回"
 
 msgid "Back to full segment"
 msgstr "返回整段"
 
-msgid "Save fragments"
-msgstr "保存分段译文"
+msgid "Bottom left"
+msgstr "左下角"
 
-msgid "Fragments saved — reloading"
-msgstr "分段译文已保存，正在刷新"
+msgid "Bottom right"
+msgstr "右下角"
 
-msgid "Full-segment translation removed — showing fragment translations"
-msgstr "已删除整段译文，改用分段译文显示"
+msgid "Built"
+msgstr "已构建"
 
-msgid "No editable text fragments found in this paragraph"
-msgstr "这一段没有可编辑的文本片段"
+msgid "Buttons, navigation, checkout labels and messages. These live in .mo catalogues, not in page content. Changes here affect the whole site."
+msgstr "按钮、导航、结账标签和提示信息。它们存储在 .mo 目录中，而非页面内容里。在此修改会影响整个站点。"
 
-msgid "Remove this paragraph's full-segment translation so fragment translations are shown?"
-msgstr "删除这一段的整段译文，改用分段译文显示？"
+msgid "CSV for outsourced translation: export → translate → import. Columns: source, translated, context, status"
+msgstr "用于外包翻译的 CSV：导出 → 翻译 → 导入。列：source（原文）、translated（译文）、context（上下文）、status（状态）"
 
-msgid "Link"
-msgstr "链接"
+msgid "Catalogs changed since the last import:"
+msgstr "上次导入后有变化的目录："
+
+msgid "Choose image"
+msgstr "选择图片"
+
+msgid "Choose language"
+msgstr "选择语言"
+
+msgid "Choosing an image saves it immediately and only affects the language being edited; exit the editor to see it on the front-end."
+msgstr "选择图片后立即保存，只影响当前编辑的语言；退出编辑回到前台即可看到。"
+
+msgid "Circle"
+msgstr "圆形"
+
+msgid "Clean up"
+msgstr "清理"
+
+msgid "Clear cache"
+msgstr "清除缓存"
 
 msgid "Clear formatting"
 msgstr "清除格式"
 
+msgid "Clear the compiled files?"
+msgstr "清除已编译的文件？"
+
+msgid "Cleared %d cache files"
+msgstr "已清理 %d 个缓存文件"
+
+msgid "Click the element itself"
+msgstr "点击元素本身"
+
+msgid "Click “SEO” in the bottom bar and pick a language."
+msgstr "点击底部栏的“SEO”并选择语言。"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Collect new strings"
+msgstr "采集新字符串"
+
+msgid "Compiled dictionary cache"
+msgstr "已编译字典缓存"
+
+msgid "Complete hreflang cluster for all enabled languages, with x-default pointing at the default language."
+msgstr "为所有已启用语言生成完整的 hreflang 集群，x-default 指向默认语言。"
+
+msgid "Connection test"
+msgstr "连接测试"
+
+msgid "Content translation"
+msgstr "内容翻译"
+
+msgid "Context"
+msgstr "上下文"
+
+msgid "Could not open the editor for this element"
+msgstr "无法打开该元素的编辑器"
+
+msgid "Create a DeepSeek API key"
+msgstr "创建 DeepSeek API 密钥"
+
+msgid "Create a Google Cloud API key"
+msgstr "创建 Google Cloud API 密钥"
+
+msgid "Current Language"
+msgstr "当前语言"
+
+msgid "Custom flag images"
+msgstr "自定义旗帜图片"
+
+msgid "Daily character limit"
+msgstr "每日字符限额"
+
+msgid "Daily translation quota used up (adjust it in Settings → Auto translation)."
+msgstr "今日翻译配额已用完（可在 设置 → 自动翻译 中调整）。"
+
+msgid "Dark pill (readable on any background)"
+msgstr "深色胶囊（任何背景清晰可读）"
+
+msgid "Dark pill (rounded)"
+msgstr "深色胶囊（圆角）"
+
+msgid "Dark, no background"
+msgstr "深色，无背景"
+
+msgid "Dark, outline"
+msgstr "深色，描边"
+
+msgid "DeepL API key"
+msgstr "DeepL API 密钥"
+
+msgid "DeepSeek API key"
+msgstr "DeepSeek API 密钥"
+
+msgid "DeepSeek model"
+msgstr "DeepSeek 模型"
+
+msgid "Default language"
+msgstr "默认语言"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Delete HTML junk rows"
+msgstr "删除 HTML 垃圾行"
+
+msgid "Delete JS/JSON junk rows"
+msgstr "删除 JS/JSON 垃圾行"
+
+msgid "Delete every string of “%1$s” (%2$s) in all languages? This cannot be undone — use it only for plugins or themes that are already removed."
+msgstr "删除“%1$s”（%2$s）的所有语言字符串？此操作不可撤销——仅用于已卸载的插件或主题。"
+
+msgid "Delete failed."
+msgstr "删除失败。"
+
+msgid "Delete language data"
+msgstr "删除语言数据"
+
+msgid "Delete model-code rows"
+msgstr "删除模型代码行"
+
+msgid "Delete translated-as-source rows"
+msgstr "删除“译文当原文”行"
+
+msgid "Delete wrong-language source rows"
+msgstr "删除错误语言原文行"
+
+msgid "Deleted %1$s strings of %2$s"
+msgstr "已删除 %2$s 的 %1$s 条字符串"
+
+msgid "Deleted %d HTML junk rows"
+msgstr "已删除 %d 行 HTML 垃圾行"
+
+msgid "Deleted %d JS/JSON junk rows"
+msgstr "已删除 %d 行 JS/JSON 垃圾行"
+
+msgid "Deleted %d model-code rows"
+msgstr "已删除 %d 行模型代码行"
+
+msgid "Deleted %d translated-as-source rows"
+msgstr "已删除 %d 行“译文当原文”行"
+
+msgid "Deleted %d wrong-language source rows"
+msgstr "已删除 %d 行错误语言原文行"
+
+msgid "Deleting…"
+msgstr "正在删除…"
+
+msgid "Description"
+msgstr "描述"
+
+msgid "Disabled"
+msgstr "已停用"
+
+msgid "Document language"
+msgstr "文档语言"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Dropdown (compact)"
+msgstr "下拉（紧凑）"
+
+msgid "Each language gets one PHP file in wp-content/uploads/mloun-translate/. Front-end requests read that file instead of querying the database."
+msgstr "每种语言在 wp-content/uploads/mloun-translate/ 下生成一个 PHP 文件，前台请求直接读取该文件，不再查询数据库。"
+
+msgid "Edit any string by hand — changes save automatically. Use machine translation only where you need it."
+msgstr "手动编辑任意字符串——修改自动保存。只在需要的地方使用机器翻译。"
+
+msgid "Edit only this string"
+msgstr "只改这一句"
+
+msgid "Edit translation"
+msgstr "编辑翻译"
+
+msgid "Editor"
+msgstr "编辑器"
+
+msgid "Empty source string."
+msgstr "原文为空。"
+
+msgid "Empty translation."
+msgstr "译文为空。"
+
+msgid "Enabled languages"
+msgstr "已启用语言"
+
+msgid "Enter %s translation…"
+msgstr "输入 %s 译文…"
+
+msgid "Entries"
+msgstr "条目"
+
+msgid "Est. characters"
+msgstr "预估字符"
+
+msgid "Every non-default language gets its own URL prefix, e.g. /zh/. There is no limit on the number of languages."
+msgstr "每种非默认语言都有独立的 URL 前缀，如 /zh/。语言数量没有上限。"
+
+msgid "Everything below is emitted automatically for every translated URL — no configuration, no extra plugin needed."
+msgstr "以下所有内容对每个翻译 URL 自动生成——无需配置，无需额外插件。"
+
+msgid "Everything below works on the language selected here: scanning, machine translation and manual editing."
+msgstr "以下所有操作都作用于此处选择的语言：扫描、机器翻译和手动编辑。"
+
+msgid "Exit editor"
+msgstr "退出编辑"
+
+msgid "Expand to full segment ▸"
+msgstr "扩展为整段 ▸"
+
+msgid "Export CSV"
+msgstr "导出 CSV"
+
+msgid "Export failed."
+msgstr "导出失败。"
+
+msgid "Exported %1$d .mo files with %2$d strings (%3$s)"
+msgstr "已导出 %1$d 个 .mo 文件，共 %2$d 条（%3$s）"
+
+msgid "Exported %1$s .mo files · %2$s strings → %3$s"
+msgstr "已导出 %1$s 个 .mo 文件 · %2$s 条字符串 → %3$s"
+
+msgid "Exporting…"
+msgstr "正在导出…"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "File"
+msgstr "文件"
+
+msgid "File size"
+msgstr "文件大小"
+
+msgid "Filter"
+msgstr "筛选"
+
+msgid "Filter the list, then edit any translation in place — changes save automatically."
+msgstr "筛选列表后直接编辑任意译文——修改自动保存。"
+
+msgid "Flag after name"
+msgstr "旗帜在名称后"
+
+msgid "Flag before name"
+msgstr "旗帜在名称前"
+
+msgid "Flag icons"
+msgstr "旗帜图标"
+
+msgid "Flag only"
+msgstr "仅旗帜"
+
+msgid "Floating switcher"
+msgstr "浮动切换器"
+
+msgid "Force a style for one place:"
+msgstr "为单个位置强制指定样式："
+
+msgid "Fragments saved — reloading"
+msgstr "分段译文已保存，正在刷新"
+
+msgid "Free keys start with fx: and are detected automatically."
+msgstr "免费密钥以 fx: 开头，会自动识别。"
+
+msgid "Front end"
+msgstr "前台"
+
+msgid "Front-end editor entry"
+msgstr "前台编辑器入口"
+
+msgid "Full language name"
+msgstr "完整语言名称"
+
+msgid "Full segment"
+msgstr "整段"
+
+msgid "Full segment · %s"
+msgstr "整段 · %s"
+
+msgid "Full-segment translation"
+msgstr "整段译文"
+
+msgid "Full-segment translation removed — showing fragment translations"
+msgstr "已删除整段译文，改用分段译文显示"
+
+msgid "Full-segment translation — keep the tags as they are"
+msgstr "整段译文，格式标签原样保留"
+
+msgid "General"
+msgstr "常规"
+
+msgid "Get a DeepL API key"
+msgstr "获取 DeepL API 密钥"
+
+msgid "Google API key"
+msgstr "Google API 密钥"
+
+msgid "Google: no translations in the response"
+msgstr "Google：响应里没有 translations"
+
+msgid "Hover pencil button (recommended)"
+msgstr "悬停铅笔按钮（推荐）"
+
+msgid "How to edit the per-language SEO fields"
+msgstr "如何编辑各语言的 SEO 字段"
+
+msgid "Image"
+msgstr "图片"
+
+msgid "Image updated"
+msgstr "图片已更新"
+
+msgid "Impact while the cache is empty:"
+msgstr "缓存为空时的影响："
+
+msgid "Import"
+msgstr "导入"
+
+msgid "Import / Export"
+msgstr "导入 / 导出"
+
+msgid "Import CSV"
+msgstr "导入 CSV"
+
+msgid "Import existing translations"
+msgstr "导入现有译文"
+
+msgid "Import failed: "
+msgstr "导入失败："
+
+msgid "Import finished: "
+msgstr "导入完成：写入 "
+
+msgid "Inline"
+msgstr "内联"
+
+msgid "Insufficient permission"
+msgstr "权限不足"
+
+msgid "Interface translation"
+msgstr "界面翻译"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Language Switcher"
+msgstr "语言切换器"
+
+msgid "Language data deleted."
+msgstr "语言数据已删除。"
+
+msgid "Language items are real menu entries: add them under %s, then drag to reorder or nest them."
+msgstr "语言项是真实的菜单条目：添加到 %s 下，然后拖拽排序或嵌套。"
+
+msgid "Language pack"
+msgstr "语言包"
+
+msgid "Language packs will not help yet"
+msgstr "语言包暂时帮不上忙"
+
+msgid "Language switcher"
+msgstr "语言切换器"
+
+msgid "Languages"
+msgstr "语言"
+
+msgid "Last import: %s"
+msgstr "上次导入：%s"
+
+msgid "Last language pack export"
+msgstr "上次语言包导出"
+
+msgid "Leftover data from a disabled language: %1$s (%2$d rows)"
+msgstr "已停用语言残留的数据：%1$s（%2$d 行）"
+
+msgid "Legacy import finished (%1$s): %2$d written, %3$d skipped"
+msgstr "历史翻译导入完成（%1$s）：写入 %2$d 条，跳过 %3$d 条"
+
+msgid "Let wp-content/languages win when both exist."
+msgstr "两者同时存在时，优先使用 wp-content/languages。"
+
+msgid "Light pill"
+msgstr "浅色胶囊"
+
+msgid "Light pill (rounded)"
+msgstr "浅色胶囊（圆角）"
+
+msgid "Light, no background"
+msgstr "浅色，无背景"
+
+msgid "Light, outline"
+msgstr "浅色，描边"
+
+msgid "Link"
+msgstr "链接"
+
 msgid "Link URL (empty removes the link):"
 msgstr "链接地址（留空则取消链接）："
+
+msgid "Load failed — please refresh the page"
+msgstr "加载失败，请刷新页面"
+
+msgid "Load plugin strings"
+msgstr "加载插件字符串"
+
+msgid "Load the whole dictionary in one query per request (recommended up to 30k strings)."
+msgstr "每个请求一次性查询整个字典（3 万条以内推荐使用）。"
+
+msgid "Load theme strings"
+msgstr "加载主题字符串"
+
+msgid "Load this domain on the front end"
+msgstr "在前台加载此文本域"
+
+msgid "Loading…"
+msgstr "加载中…"
+
+msgid "Machine"
+msgstr "机器"
+
+msgid "Machine translate"
+msgstr "机器翻译"
+
+msgid "Machine translation"
+msgstr "机器翻译"
+
+msgid "Machine translation failed"
+msgstr "翻译失败"
+
+msgid "Machine translation failed: %s"
+msgstr "机翻失败：%s"
+
+msgid "Machine translation failed: no provider configured"
+msgstr "翻译失败：未配置翻译服务"
+
+msgid "Machine translation filled in — review it, then save"
+msgstr "已填入机器翻译，检查后点保存"
+
+msgid "Machine translation finished: %d new · refresh to see everything"
+msgstr "机翻完成：新增 %d 条 · 部分内容需刷新后才会全部显示"
+
+msgid "Machine translation finished: the provider returned nothing (0 / %d) — check the provider and API key under Auto translation"
+msgstr "机翻结束：服务商没有返回内容（0 / %d 条）· 请检查 Auto translation 里的服务商与密钥"
+
+msgid "Machine-translate %d content strings"
+msgstr "机器翻译 %d 条内容字符串"
+
+msgid "Machine-translate selected"
+msgstr "机器翻译所选"
+
+msgid "Manager"
+msgstr "管理"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Menu items"
+msgstr "菜单项"
+
+msgid "Missing image source."
+msgstr "缺少图片来源。"
+
+msgid "Missing parameter"
+msgstr "缺少参数"
+
+msgid "Missing source HTML."
+msgstr "缺少原文 HTML。"
+
+msgid "Mloun Translate"
+msgstr "Mloun 翻译"
+
+msgid "No"
+msgstr "否"
+
+msgid "No editable text fragments found in this paragraph"
+msgstr "这一段没有可编辑的文本片段"
+
+msgid "No images found"
+msgstr "没有找到图片"
+
+msgid "No matching legacy translation table found"
+msgstr "未找到对应的历史翻译数据表"
+
+msgid "No source title or description found for this page."
+msgstr "未找到此页面的原文标题或描述。"
+
+msgid "No strings match this filter."
+msgstr "没有字符串匹配此筛选。"
+
+msgid "No strings yet. Open the visual editor and browse the site to collect them."
+msgstr "还没有字符串。打开可视化编辑器并浏览站点即可采集。"
+
+msgid "No translation provider configured or provider failed."
+msgstr "未配置翻译服务商，或服务商请求失败。"
+
+msgid "No translation provider selected yet."
+msgstr "尚未选择翻译服务商。"
+
+msgid "Not allowed."
+msgstr "不允许。"
+
+msgid "Not built"
+msgstr "未构建"
+
+msgid "Not enough quota left today for the next string."
+msgstr "今日剩余配额不足以翻译下一条字符串。"
+
+msgid "Not set"
+msgstr "未设置"
+
+msgid "Nothing left to translate on this page"
+msgstr "本页没有待译字符串"
+
+msgid "Nothing loaded yet. Use the buttons above to read the theme and plugin catalogues."
+msgstr "尚未加载任何内容。使用上方按钮读取主题和插件目录。"
+
+msgid "Nothing translatable in this batch."
+msgstr "此批次没有可翻译内容。"
+
+msgid "Numbers, prices and units"
+msgstr "数字、价格和单位"
+
+msgid "Off by default: on /zh/ pages the .mo files written by “Write language packs” take priority over the same domain in wp-content/languages. Turn this on to prefer the official packs (WordPress core, wordpress.org-listed plugins and themes) and only fall back to this plugin’s packs where no official one exists. English and the WordPress admin are never affected either way."
+msgstr "默认关闭：在 /zh/ 页面上，“写入语言包”生成的 .mo 文件优先于 wp-content/languages 中的同名文本域。开启后优先使用官方语言包（WordPress 核心、wp.org 上架的主题和插件），仅在没有官方包时才回退到本插件的语言包。两种方式都不影响英文页面和 WordPress 后台。"
+
+msgid "Off by default: “€2.13”, “-25%”, “500g”, “10 - 20 kg” are left untouched in the editor and in auto translation. Currency symbols always follow the WooCommerce currency setting and are never translated, even when this is on."
+msgstr "默认关闭：“€2.13”“-25%”“500g”“10 - 20 kg”等在编辑器和自动翻译中保持原样。货币符号始终跟随 WooCommerce 货币设置，即使开启此项也不会被翻译。"
+
+msgid "On by default"
+msgstr "默认开启"
+
+msgid "Only URLs on this site can be scanned."
+msgstr "只能扫描本站 URL。"
+
+msgid "Open PRO settings →"
+msgstr "打开 PRO 设置 →"
+
+msgid "Open any page on the front end with ?mlountr_edit=1 (or use the editor button in the admin bar)."
+msgstr "在前台任意页面加 ?mlountr_edit=1 打开（或使用管理栏的编辑器按钮）。"
+
+msgid "Optional. Paste an image URL to replace the bundled flag for a language (applies to all three switcher types)."
+msgstr "可选。粘贴图片 URL 替换某语言的自带旗帜（对三种切换器类型都生效）。"
+
+msgid "Other"
+msgstr "其他"
+
+msgid "PO"
+msgstr "PO"
+
+msgid "Pages"
+msgstr "页面"
+
+msgid "Paste the API key"
+msgstr "粘贴 API 密钥"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Posts"
+msgstr "文章"
+
+msgid "Prefer official language packs"
+msgstr "优先使用官方语言包"
+
+msgid "Preload dictionary"
+msgstr "预载字典"
+
+msgid "Preview"
+msgstr "预览"
+
+msgid "Products"
+msgstr "产品"
+
+msgid "Provider"
+msgstr "服务商"
+
+msgid "Purge default-language rows"
+msgstr "清除默认语言行"
+
+msgid "Rebuild all"
+msgstr "全部重建"
+
+msgid "Rebuilt — %d translations in total"
+msgstr "已重建，共 %d 条译文"
+
+msgid "Recommended: title ≤ 60 characters, description ≤ 160 characters"
+msgstr "建议：标题 ≤ 60 字符，描述 ≤ 160 字符"
+
+msgid "Record untranslated strings so they show up in the manager."
+msgstr "记录未翻译字符串，使其显示在管理器中。"
+
+msgid "Rectangle 4:3"
+msgstr "矩形 4:3"
+
+msgid "Refresh page"
+msgstr "刷新页面"
+
+msgid "Remove saved key"
+msgstr "移除已保存的密钥"
+
+msgid "Removed %d default-language rows"
+msgstr "已清理默认语言行 %d 条"
+
+msgid "Rendered with the settings on this tab - save to update it."
+msgstr "按此页签的设置实时渲染——保存后更新。"
+
+msgid "Request failed — please refresh the page and try again"
+msgstr "请求失败，请刷新页面重试"
+
+msgid "Restore original"
+msgstr "恢复原图"
+
+msgid "Restrict element to language"
+msgstr "按语言限制元素"
+
+msgid "Review and edit by hand"
+msgstr "人工检查并编辑"
+
+msgid "Reviewed"
+msgstr "已复核"
+
+msgid "Runtime"
+msgstr "运行时"
+
+msgid "SEO"
+msgstr "SEO"
+
+msgid "SEO plugin friendly"
+msgstr "兼容 SEO 插件"
+
+msgid "SEO saved"
+msgstr "SEO 已保存"
+
+msgid "SEO title / description"
+msgstr "SEO 标题 / 描述"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save all"
+msgstr "全部保存"
+
+msgid "Save failed: %s"
+msgstr "保存失败：%s"
+
+msgid "Save fragments"
+msgstr "保存分段译文"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Save the settings first, then run the test. It translates one sample sentence with the selected provider."
+msgstr "先保存设置，再运行测试。测试会用所选服务商翻译一个例句。"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Saved (%d languages)"
+msgstr "已保存（%d 种语言）"
+
+msgid "Saved — page updated"
+msgstr "已保存，页面已更新"
+
+msgid "Saving…"
+msgstr "正在保存…"
+
+msgid "Scan"
+msgstr "扫描"
+
+msgid "Scan mode"
+msgstr "扫描模式"
+
+msgid "Scan mode off"
+msgstr "已退出扫描模式"
+
+msgid "Scan mode: click any text to translate it"
+msgstr "扫描模式：点击任意文字即可翻译"
+
+msgid "Scan site content"
+msgstr "扫描站点内容"
+
+msgid "Search images…"
+msgstr "搜索图片…"
+
+msgid "Search strings…"
+msgstr "搜索字符串…"
+
+msgid "Select at least one language first"
+msgstr "请先勾选语言"
+
+msgid "Select language"
+msgstr "选择语言"
+
+msgid "Set <code>&lt;title&gt;</code> and meta description per language. Leave it empty to use the translated page title automatically; the default language keeps the site settings."
+msgstr "每种语言单独设置 <code>&lt;title&gt;</code> 与 meta description。留空则该语言自动使用翻译后的页面标题；默认语言保持网站原有设置。"
+
+msgid "Sets <html lang> and dir on every translated page, including right-to-left languages."
+msgstr "为每个翻译页面设置 <html lang> 和 dir，包括从右到左的语言。"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Settings saved."
+msgstr "设置已保存。"
+
+msgid "Short code (EN)"
+msgstr "短代码（英文）"
+
+msgid "Shortcode"
+msgstr "简码"
+
+msgid "Show a flag next to each language"
+msgstr "每种语言旁显示旗帜"
+
+msgid "Show a floating language switcher in the corner of the front end."
+msgstr "在前台角落显示浮动语言切换器。"
+
+msgid "Show floating switcher"
+msgstr "显示浮动切换器"
+
+msgid "Show this element only in the selected languages."
+msgstr "仅在所选语言中显示此元素。"
+
+msgid "Simplest usage (uses the style selected above):"
+msgstr "最简单用法（使用上方所选样式）："
+
+msgid "Simulated navigation bar - the real look depends on your theme."
+msgstr "模拟导航栏——实际外观取决于主题。"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Source"
+msgstr "原文"
+
+msgid "Source code"
+msgstr "源码"
+
+msgid "Source language (%s)"
+msgstr "源语言（%s）"
+
+msgid "Source text is empty — nothing to save"
+msgstr "源文本为空——没有可保存的内容"
+
+msgid "Sources already written in the target language:"
+msgstr "原文已是用目标语言书写的内容："
+
+msgid "Split into fragments"
+msgstr "分段编辑"
+
+msgid "Start scan"
+msgstr "开始扫描"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Stored keys are never sent back to the browser. Leave a key field empty to keep the saved key; tick “Remove saved key” to delete it."
+msgstr "已保存的密钥永远不会回传到浏览器。密钥框留空表示保留已保存的密钥；勾选“移除已保存的密钥”可删除它。"
+
+msgid "Strings"
+msgstr "字符串"
+
+msgid "Style"
+msgstr "样式"
+
+msgid "Switch WordPress locale"
+msgstr "切换 WordPress 语言"
+
+msgid "Table"
+msgstr "表格"
+
+msgid "Test connection"
+msgstr "测试连接"
+
+msgid "Testing…"
+msgstr "正在测试…"
+
+msgid "The CSV file is larger than 5 MB."
+msgstr "CSV 文件超过 5 MB。"
+
+msgid "The default language has no URL prefix. It must match the real language of the content in the database — the plugin never translates the default language."
+msgstr "默认语言没有 URL 前缀，必须与数据库中内容的实际语言一致——插件不会翻译默认语言。"
+
+msgid "The default language is the source and cannot be translated."
+msgstr "默认语言是源语言，无法翻译。"
+
+msgid "The default language is the source — nothing to translate."
+msgstr "默认语言即源语言——没有可翻译的内容。"
+
+msgid "The provider returned nothing."
+msgstr "服务商未返回任何内容。"
+
+msgid "The translation was not stored. Please reload and try again."
+msgstr "译文未保存，请刷新后重试。"
+
+msgid "Theme and plugin UI strings"
+msgstr "主题和插件界面字符串"
+
+msgid "Theme and plugin strings listed below belong to the language selected here."
+msgstr "下列主题和插件字符串属于此处选择的语言。"
+
+msgid "There is no translatable text here"
+msgstr "这里没有可翻译的文字"
+
+msgid "These rows store Chinese as the source text, which means the theme or a plugin already supplies that language. Turn off “Switch WordPress locale” in General, delete those rows, then browse the pages again with ?mlountr_edit=1 so the pack is built from English sources."
+msgstr "这些行以中文作为原文存储，说明主题或某个插件已自带该语言。请在“常规”中关闭“切换 WordPress 语言”，删除这些行，然后加 ?mlountr_edit=1 重新浏览页面，让语言包基于英文原文构建。"
+
+msgid "This provider is not available."
+msgstr "该服务商不可用。"
+
+msgid "This provider is not available. Choose DeepL, Google Translate or DeepSeek."
+msgstr "该服务商不可用。请选择 DeepL、Google 翻译或 DeepSeek。"
+
+msgid "Tick the languages to add to this menu, then click “Add to menu”. Afterwards you can drag to reorder and nest them."
+msgstr "勾选要加入此菜单的语言，然后点击“添加到菜单”。之后可拖拽排序和嵌套。"
+
+msgid "Title"
+msgstr "标题"
+
+msgid "Title and description filters work with Yoast, Rank Math, SEOPress, AIOSEO and The SEO Framework."
+msgstr "标题和描述筛选适用于 Yoast、Rank Math、SEOPress、AIOSEO 和 The SEO Framework。"
+
+msgid "Today: %1$s used, %2$s left"
+msgstr "今日：已用 %1$s，剩余 %2$s"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Top left"
+msgstr "左上角"
+
+msgid "Top right"
+msgstr "右上角"
+
+msgid "Translate"
+msgstr "翻译"
+
+msgid "Translate into %s"
+msgstr "翻译为 %s"
+
+msgid "Translate only"
+msgstr "仅翻译"
+
+msgid "Translate pages on visit"
+msgstr "访问时翻译页面"
+
+msgid "Translate whole segment"
+msgstr "机翻整段"
+
+msgid "Translated rows"
+msgstr "已翻译行"
+
+msgid "Translated — review it, then save"
+msgstr "已翻译，检查后点保存"
+
+msgid "Translated — the tag count changed, please check"
+msgstr "已翻译，但标签数量有变化，请检查"
+
+msgid "Translates the untranslated strings of the selected scope in one go. You can stop at any time."
+msgstr "一次性翻译所选范围内所有未翻译字符串，可随时停止。"
+
+msgid "Translating this page…"
+msgstr "正在翻译本页…"
+
+msgid "Translating…"
+msgstr "翻译中…"
+
+msgid "Translating… %1$d / %2$d done"
+msgstr "正在机翻… 已完成 %1$d / %2$d 条"
+
+msgid "Translation"
+msgstr "译文"
+
+msgid "Translation (keep formatting tags such as <strong>)"
+msgstr "译文（保留 <strong> 等格式标签）"
+
+msgid "Translation cleared — original restored"
+msgstr "已清空译文，已恢复原文"
+
+msgid "Translation failed."
+msgstr "翻译失败。"
+
+msgid "Translation manager"
+msgstr "翻译管理"
+
+msgid "Translation tables from a previous multilingual plugin were found on this site. Importing copies every non-empty translation into the Mloun dictionary; strings that contain markup become whole-paragraph entries. Nothing is deleted from that plugin."
+msgstr "检测到本站存在旧多语言插件的翻译表。导入会把所有非空译文复制到 Mloun 字典；含标记的字符串会成为整段条目。不会删除原插件的任何数据。"
+
+msgid "Translations imported."
+msgstr "译文已导入。"
+
+msgid "Unknown language."
+msgstr "未知语言。"
+
+msgid "Unknown provider error."
+msgstr "服务商未知错误。"
+
+msgid "Unknown translation table."
+msgstr "未知翻译表。"
+
+msgid "Untranslated"
+msgstr "未翻译"
+
+msgid "Upload"
+msgstr "上传"
+
+msgid "Upload failed"
+msgstr "上传失败"
+
+msgid "Uploading…"
+msgstr "上传中…"
+
+msgid "Use fragment translations"
+msgstr "改用分段译文"
+
+msgid "Use this image"
+msgstr "使用这张图片"
+
+msgid "Visits the selected content types and records their strings. Nothing is translated in this step."
+msgstr "遍历所选内容类型并记录字符串，此步骤不做翻译。"
+
+msgid "When an administrator opens a translated page, translate the strings still missing on it."
+msgstr "管理员打开翻译页面时，自动翻译页面上仍缺失的字符串。"
+
+msgid "When enabled, WordPress asks for the official pack in wp-content/languages (and each plugin’s own languages folder). Packs written by this plugin still win, unless the option below is on."
+msgstr "开启后，WordPress 会从 wp-content/languages（以及各插件自带的 languages 目录）获取官方语言包。本插件写入的语言包仍优先生效，除非打开下方选项。"
+
+msgid "With a key, Google uses the official Cloud Translation v2. Without one it falls back to the keyless public endpoint."
+msgstr "填写密钥后，Google 使用官方 Cloud Translation v2；不填则回退到免密钥公共接口。"
+
+msgid "With the pencil, clicking a link or image keeps working normally; the pencil only appears while editing."
+msgstr "铅笔模式下点击链接或图片仍正常工作；铅笔仅在编辑时出现。"
+
+msgid "Write a title and description — or hit translate to fill them automatically."
+msgstr "填写标题和描述——或点击翻译自动填充。"
+
+msgid "Write language packs (.mo)"
+msgstr "写入语言包（.mo）"
+
+msgid "Yes"
+msgstr "是"
+
+msgid "characters / day"
+msgstr "字符 / 天"
+
+msgid "front end disabled"
+msgstr "前台已停用"
+
+msgid "front end enabled"
+msgstr "前台已启用"
+
+msgid "hreflang + x-default"
+msgstr "hreflang + x-default"
+
+msgid "items must be an array."
+msgstr "items 必须是数组。"
+
+msgid "platform.deepseek.com → API keys. Reachable from mainland China and better on long sentences."
+msgstr "platform.deepseek.com → API 密钥。中国大陆可直接访问，长句翻译效果更好。"
+
+msgid "plugins"
+msgstr "插件"
+
+msgid "reload to merge the new strings."
+msgstr "重新加载以合并新字符串。"
+
+msgid "theme"
+msgstr "主题"
+
+msgid "translations must be an object."
+msgstr "translations 必须是对象。"
+
+msgid "unlimited"
+msgstr "无限制"
+
+msgid "· Every page view falls back to a database query (about 50 ms slower per request)."
+msgstr "· 每次页面访问都回退为数据库查询（每次请求约慢 50 毫秒）。"
+
+msgid "· Files are rebuilt on the next save, or immediately with “Rebuild all”."
+msgstr "· 文件会在下次保存时重建，或点击“全部重建”立即重建。"
+
+msgid "· The site keeps working normally; nothing is lost."
+msgstr "· 站点正常工作，没有任何数据丢失。"
+
+msgid "· Translations are not deleted — only the compiled files."
+msgstr "· 译文不会被删除——清除的只是编译后的文件。"
+
+msgid "“Admin only” flags saved"
+msgstr "已保存「仅后台」标记"
+
+msgid "“Write language packs” does not download anything: it builds standard .mo files in uploads/mloun-translate/mo/ (separate folders for plugins and themes, for example woocommerce-zh_CN.mo). They are never written to wp-content/languages — a plugin is not allowed to modify that directory. WordPress picks them up through the override_load_textdomain filter, so theme and plugin strings are translated on prefixed URLs such as /zh/ even while the WordPress locale itself stays English. The database remains the source of truth: write the packs again after editing translations."
+msgstr "“写入语言包”不下载任何内容：它在 uploads/mloun-translate/mo/ 下生成标准 .mo 文件（插件和主题分目录存放，例如 woocommerce-zh_CN.mo）。它从不写入 wp-content/languages——插件无权修改该目录。WordPress 通过 override_load_textdomain 过滤器加载它们，因此即使 WordPress 语言保持英文，/zh/ 等前缀 URL 上的主题和插件字符串也能被翻译。数据库仍是唯一事实来源：编辑译文后请重新写入语言包。"
+
+msgid "✓ Connection OK · "
+msgstr "✓ 连接正常 · "
+
+msgid "✓ Set"
+msgstr "✓ 已设置"
+
+msgid "✗ Request failed"
+msgstr "✗ 请求失败"

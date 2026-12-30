@@ -216,8 +216,10 @@ class MLOUNTR_Interface {
 
 				<?php
 				$mt_mo_map = array();
-				foreach ( (array) ( $mt_mo_r['files'] ?? array() ) as $mt_mf ) {
-					$mt_mo_map[ (string) $mt_mf['slug'] ] = $mt_mf;
+				if ( ( $mt_mo_r['lang'] ?? '' ) === $code ) {
+					foreach ( (array) ( $mt_mo_r['files'] ?? array() ) as $mt_mf ) {
+						$mt_mo_map[ (string) $mt_mf['slug'] ] = $mt_mf;
+					}
 				}
 				?>
 				<?php if ( ! $groups ) : ?>

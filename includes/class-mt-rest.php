@@ -106,6 +106,26 @@ class MLOUNTR_REST {
 
 		register_rest_route(
 			self::NS,
+			'/translate-job',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'translate_job_start' ),
+				'permission_callback' => $auth,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/translate-job',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'translate_job_status' ),
+				'permission_callback' => $auth,
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/cleanup',
 			array(
 				'methods'             => 'POST',
@@ -948,10 +968,94 @@ class MLOUNTR_REST {
 			return new WP_Error( 'mlountr_bad_lang', __( 'The default language is the source — nothing to translate.', 'mloun-translate' ), array( 'status' => 400 ) );
 		}
 
+		$ctx = sanitize_text_field( (string) $req->get_param( 'context' ) );
+		$res = self::run_pending_batch( $lang, $ctx, $limit );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		if ( ! $res['had_rows'] ) {
+			return rest_ensure_response( array( 'done' => true, 'translated' => 0, 'remaining' => 0 ) );
+		}
+		$response = array(
+			'done'       => false,
+			'translated' => $res['translated'],
+			'remaining'  => $res['remaining'],
+		);
+		if ( ! empty( $res['stuck'] ) ) {
+			$response['stuck'] = $res['remaining'];
+		}
+		return rest_ensure_response( $response );
+	}
+
+	/**
+	 * Start (or resume) a server-side machine-translation job and run its
+	 * first tick. The UI then polls translate_job_status; the job also keeps
+	 * running via WP-Cron when the browser is closed.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function translate_job_start( WP_REST_Request $req ) {
+		$lang = sanitize_text_field( (string) $req->get_param( 'lang' ) );
+		if ( ! self::valid_lang( $lang ) ) {
+			return new WP_Error( 'mlountr_bad_lang', __( 'Unknown language.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+		if ( MLOUNTR_Languages::is_default( $lang ) ) {
+			return new WP_Error( 'mlountr_bad_lang', __( 'The default language is the source — nothing to translate.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+
+		$ctx = sanitize_text_field( (string) $req->get_param( 'context' ) );
+		$job = MLOUNTR_Jobs::start( $lang, $ctx );
+		if ( 'done' === $job['status'] ) {
+			return rest_ensure_response( MLOUNTR_Jobs::snapshot( $job ) );
+		}
+		return rest_ensure_response( MLOUNTR_Jobs::tick( $job, 12, 20 ) );
+	}
+
+	/**
+	 * Job status for the UI poll. When nobody has ticked a running job for
+	 * a while (browser closed, cron asleep), the poll itself resumes it —
+	 * that is the resume-after-close path.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function translate_job_status( WP_REST_Request $req ) {
+		$lang = sanitize_text_field( (string) $req->get_param( 'lang' ) );
 		$ctx  = sanitize_text_field( (string) $req->get_param( 'context' ) );
+		if ( ! self::valid_lang( $lang ) ) {
+			return new WP_Error( 'mlountr_bad_lang', __( 'Unknown language.', 'mloun-translate' ), array( 'status' => 400 ) );
+		}
+
+		$job = MLOUNTR_Jobs::latest( $lang, $ctx );
+		if ( ! $job ) {
+			return rest_ensure_response( array( 'status' => 'none' ) );
+		}
+
+		if ( 'running' === $job['status'] ) {
+			$idle = current_time( 'timestamp' ) - mysql2date( 'U', $job['updated_at'] );
+			if ( $idle > 25 ) {
+				return rest_ensure_response( MLOUNTR_Jobs::tick( $job, 8, 20 ) );
+			}
+		}
+		return rest_ensure_response( MLOUNTR_Jobs::snapshot( $job ) );
+	}
+
+	/**
+	 * Translate one pending batch. Shared by the /translate-pending REST
+	 * endpoint (one batch per call) and the server-side queue, which loops
+	 * over this method until a time budget is spent.
+	 *
+	 * @param string $lang  Language code.
+	 * @param string $ctx   Context scope, '' = all content.
+	 * @param int    $limit Batch size.
+	 * @return array|WP_Error Array with had_rows/translated/remaining/stuck keys,
+	 *                        or WP_Error when the provider refuses/fails.
+	 */
+	public static function run_pending_batch( $lang, $ctx, $limit = 20 ) {
 		$rows = MLOUNTR_Store::pending( $lang, $limit, $ctx );
 		if ( ! $rows ) {
-			return rest_ensure_response( array( 'done' => true, 'translated' => 0, 'remaining' => 0 ) );
+			return array( 'had_rows' => false, 'translated' => 0, 'remaining' => 0, 'stuck' => false );
 		}
 
 		$texts   = array();
@@ -984,12 +1088,11 @@ class MLOUNTR_REST {
 
 		if ( ! $texts ) {
 			MLOUNTR_Store::flush( $lang );
-			return rest_ensure_response(
-				array(
-					'done'       => false,
-					'translated' => $skipped,
-					'remaining'  => MLOUNTR_Store::pending_count( $lang, 0, $ctx ),
-				)
+			return array(
+				'had_rows'   => true,
+				'translated' => $skipped,
+				'remaining'  => MLOUNTR_Store::pending_count( $lang, 0, $ctx ),
+				'stuck'      => false,
 			);
 		}
 
@@ -1013,18 +1116,14 @@ class MLOUNTR_REST {
 		}
 		MLOUNTR_Store::flush( $lang );
 
-		$response = array(
-			'done'       => false,
-			'translated' => $saved + $skipped,
-			'remaining'  => MLOUNTR_Store::pending_count( $lang, 0, $ctx ),
-		);
-		// Nothing could be persisted this round — further rounds would
-		// re-call the provider forever. Tell the client to stop.
-		if ( 0 === $saved && 0 === $skipped && $response['remaining'] > 0 ) {
-			$response['stuck'] = $response['remaining'];
-		}
+		$remaining = MLOUNTR_Store::pending_count( $lang, 0, $ctx );
 
-		return rest_ensure_response( $response );
+		return array(
+			'had_rows'   => true,
+			'translated' => $saved + $skipped,
+			'remaining'  => $remaining,
+			'stuck'      => ( 0 === $saved && 0 === $skipped && $remaining > 0 ),
+		);
 	}
 
 	/**
@@ -2286,6 +2385,7 @@ class MLOUNTR_REST {
 		foreach ( (array) $res as $r ) {
 			$sum += (int) $r['entries'];
 		}
+		update_option( 'mlountr_mo_result', array( 'ts' => time(), 'lang' => $lang, 'files' => $res ), false );
 		return rest_ensure_response(
 			array(
 				'ok'      => true,
