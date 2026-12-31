@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.248
+Stable tag: 0.99.249
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,13 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.249 =
+* Fix language switcher styles/scripts not loading when the switcher shortcode lives only outside post content (e.g. in the Woodmart header builder) — the assets are now enqueued on every front-end page when two or more languages are active
+* Feature: floating switcher gains a "bottom center" position and per-site offset settings — horizontal (left/right) and vertical (top/bottom) distances in px for the corner positions, vertical only for bottom center (Settings → Switcher → Floating)
+* Fix: the floating switcher dropdown now opens upward for the bottom center position (same behaviour the bottom corners already had)
+* Fix: bundled translations are authoritative again — a stale wordpress.org language pack no longer shadows strings that are new in a release, and the bundled zh_CN pack includes the new switcher strings (note: .mo tables must stay sorted for WordPress's binary-search lookup)
+* Fix: on small screens (max-width 600px) the floating switcher corner positions now follow the configured offset distances instead of a hardcoded 10px, clamped to a 10px minimum so the button never sits flush against the screen edge
 
 = 0.99.248 =
 * Fix locked-term tokens leaking onto the site: providers may mangle the [[MTn]] placeholder (drop a bracket pair, add inner spaces, change case), and the restore step only recognised the exact double-bracket form, so "[MT3]" ended up saved in translations and rendered in footers and body text. The restore now accepts 1–2 bracket pairs, arbitrary inner whitespace and any case, and translations that still carry an MT token are never persisted — they stay pending and surface in Untranslated instead.

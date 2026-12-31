@@ -1133,18 +1133,29 @@ class MLOUNTR_Admin {
 									<select name="switcher_position">
 										<?php
 										$positions = array(
-											'bottom-right' => __( 'Bottom right', 'mloun-translate' ),
-											'bottom-left'  => __( 'Bottom left', 'mloun-translate' ),
-											'top-right'    => __( 'Top right', 'mloun-translate' ),
-											'top-left'     => __( 'Top left', 'mloun-translate' ),
+											'bottom-right'  => __( 'Bottom right', 'mloun-translate' ),
+											'bottom-left'   => __( 'Bottom left', 'mloun-translate' ),
+											'bottom-center' => __( 'Bottom center', 'mloun-translate' ),
+											'top-right'     => __( 'Top right', 'mloun-translate' ),
+											'top-left'      => __( 'Top left', 'mloun-translate' ),
 										);
 										foreach ( $positions as $value => $label ) :
 											?>
 											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $s['switcher_position'], $value ); ?>><?php echo esc_html( $label ); ?></option>
 										<?php endforeach; ?>
-									</select>
-								</td>
-							</tr>
+										</select>
+										</td>
+										</tr>
+										<tr>
+										<th scope="row"><?php esc_html_e( 'Offset', 'mloun-translate' ); ?></th>
+										<td>
+										<label style="margin-right:18px"><?php esc_html_e( 'Horizontal', 'mloun-translate' ); ?>
+										<input type="number" name="switcher_offset_x" class="small-text" min="0" max="500" step="1" value="<?php echo isset( $s['switcher_offset_x'] ) ? (int) $s['switcher_offset_x'] : 18; ?>" /> px</label>
+										<label><?php esc_html_e( 'Vertical', 'mloun-translate' ); ?>
+										<input type="number" name="switcher_offset_y" class="small-text" min="0" max="500" step="1" value="<?php echo isset( $s['switcher_offset_y'] ) ? (int) $s['switcher_offset_y'] : 18; ?>" /> px</label>
+										<p class="description"><?php esc_html_e( 'Bottom center uses only the vertical offset. Corners: horizontal = distance from the left/right edge, vertical = distance from the top/bottom edge.', 'mloun-translate' ); ?></p>
+										</td>
+										</tr>
 							<tr>
 								<th scope="row"><?php esc_html_e( 'Style', 'mloun-translate' ); ?></th>
 								<td>
@@ -2019,7 +2030,10 @@ class MLOUNTR_Admin {
 
 			if ( 'floating' === $mt_sw ) {
 				$data['switcher_fixed']    = empty( $post['switcher_fixed'] ) ? 0 : 1;
-				$data['switcher_position'] = isset( $post['switcher_position'] ) ? sanitize_key( $post['switcher_position'] ) : 'bottom-right';
+				$mt_pos                    = isset( $post['switcher_position'] ) ? sanitize_key( $post['switcher_position'] ) : '';
+				$data['switcher_position'] = in_array( $mt_pos, array( 'bottom-right', 'bottom-left', 'bottom-center', 'top-right', 'top-left' ), true ) ? $mt_pos : 'bottom-right';
+				$data['switcher_offset_x'] = isset( $post['switcher_offset_x'] ) ? max( 0, min( 500, absint( $post['switcher_offset_x'] ) ) ) : 18;
+				$data['switcher_offset_y'] = isset( $post['switcher_offset_y'] ) ? max( 0, min( 500, absint( $post['switcher_offset_y'] ) ) ) : 18;
 			}
 			if ( 'floating' === $mt_sw || 'shortcode' === $mt_sw ) {
 				$data[ $mt_sw . '_style' ] = isset( $post[ $mt_sw . '_style' ] ) ? sanitize_key( $post[ $mt_sw . '_style' ] ) : 'dropdown';

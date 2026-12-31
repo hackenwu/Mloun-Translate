@@ -49,18 +49,23 @@
 	backdrop-filter: blur(10px);
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 	line-height: 1;
+	/* Corner offsets, overridable per site via the floating switcher settings. */
+	--mt-sw-x: 18px;
+	--mt-sw-y: 18px;
 }
 
-.mt-floating.mt-pos-bottom-right { right: 18px; left: auto;   bottom: 18px; top: auto; }
-.mt-floating.mt-pos-bottom-left  { left: 18px;  right: auto;  bottom: 18px; top: auto; }
-.mt-floating.mt-pos-top-right    { right: 18px; left: auto;   top: 18px;    bottom: auto; }
-.mt-floating.mt-pos-top-left     { left: 18px;  right: auto;  top: 18px;    bottom: auto; }
+.mt-floating.mt-pos-bottom-right  { right: var(--mt-sw-x); left: auto;   bottom: var(--mt-sw-y); top: auto; }
+.mt-floating.mt-pos-bottom-left   { left: var(--mt-sw-x);  right: auto;  bottom: var(--mt-sw-y); top: auto; }
+.mt-floating.mt-pos-bottom-center { left: 50%;           right: auto;  bottom: var(--mt-sw-y); top: auto; transform: translateX(-50%); }
+.mt-floating.mt-pos-top-right     { right: var(--mt-sw-x); left: auto;   top: var(--mt-sw-y);    bottom: auto; }
+.mt-floating.mt-pos-top-left      { left: var(--mt-sw-x);  right: auto;  top: var(--mt-sw-y);    bottom: auto; }
 
 body.admin-bar .mt-floating.mt-pos-top-right,
-body.admin-bar .mt-floating.mt-pos-top-left { top: 50px; }
+body.admin-bar .mt-floating.mt-pos-top-left { top: calc(var(--mt-sw-y) + 32px); }
 
 body.mt-editing .mt-floating.mt-pos-bottom-right,
-body.mt-editing .mt-floating.mt-pos-bottom-left { bottom: 62px; }
+body.mt-editing .mt-floating.mt-pos-bottom-left,
+body.mt-editing .mt-floating.mt-pos-bottom-center { bottom: calc(var(--mt-sw-y) + 44px); }
 
 .mt-floating .mt-switch a {
 	padding: 8px 14px;
@@ -198,9 +203,9 @@ body.mt-editing .mt-floating.mt-pos-bottom-left { bottom: 62px; }
 
 @media (max-width: 600px) {
 	.mt-floating.mt-pos-bottom-right,
-	.mt-floating.mt-pos-bottom-left { bottom: 10px; }
-	.mt-floating.mt-pos-bottom-right { right: 10px; }
-	.mt-floating.mt-pos-bottom-left { left: 10px; }
+	.mt-floating.mt-pos-bottom-left { bottom: max(10px, var(--mt-sw-y)); }
+	.mt-floating.mt-pos-bottom-right { right: max(10px, var(--mt-sw-x)); }
+	.mt-floating.mt-pos-bottom-left { left: max(10px, var(--mt-sw-x)); }
 	.mt-floating .mt-switch a,
 	.mt-switch-toggle { padding: 7px 11px; font-size: 12px; }
 }
@@ -271,7 +276,8 @@ body.mt-editing .mt-floating.mt-pos-bottom-left { bottom: 62px; }
 /* Direction depends on where the switcher sits */
 .mt-switch-dropdown .mt-switch-menu { top: calc(100% + 6px) !important; bottom: auto !important; }
 .mt-floating.mt-pos-bottom-left .mt-switch-dropdown .mt-switch-menu,
-.mt-floating.mt-pos-bottom-right .mt-switch-dropdown .mt-switch-menu {
+.mt-floating.mt-pos-bottom-right .mt-switch-dropdown .mt-switch-menu,
+.mt-floating.mt-pos-bottom-center .mt-switch-dropdown .mt-switch-menu {
 	top: auto !important;
 	bottom: calc(100% + 6px) !important;
 }

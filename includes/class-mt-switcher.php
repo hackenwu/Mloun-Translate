@@ -56,24 +56,11 @@ class MLOUNTR_Switcher {
 			return;
 		}
 
-		// Only load on pages that actually show a switcher: the floating one,
-		// or a post that uses one of our shortcodes.
-		$needed = (int) MLOUNTR_Languages::get( 'switcher_fixed' );
-		if ( ! $needed ) {
-			$post = get_post();
-			if ( $post && isset( $post->post_content ) ) {
-				foreach ( array( 'mlountr_language_switcher', 'mlountr-switcher', 'mloun-translate-switcher', 'language-switcher' ) as $tag ) {
-					if ( has_shortcode( (string) $post->post_content, $tag ) ) {
-						$needed = 1;
-						break;
-					}
-				}
-			}
-		}
-		if ( ! $needed ) {
-			return;
-		}
-
+		// Load on every front-end page. The switcher can live anywhere —
+		// post content, theme/page-builder headers (Woodmart header builder,
+		// Elementor templates), widgets — and scanning all of those from
+		// wp_enqueue_scripts is unreliable. The assets are tiny; a page
+		// without any switcher just pays a couple of cached requests.
 		wp_enqueue_style( 'mt-switcher', MLOUNTR_URL . 'assets/css/switcher.css', array(), MLOUNTR_VERSION );
 		wp_enqueue_script(
 			'mt-switcher',
@@ -319,12 +306,14 @@ class MLOUNTR_Switcher {
 		self::$floating_done = true;
 		$style = (string) MLOUNTR_Languages::sw( 'floating', 'style', 'dropdown' );
 		$pos   = MLOUNTR_Languages::get( 'switcher_position', 'bottom-right' );
+		$off_x = max( 0, min( 500, (int) MLOUNTR_Languages::get( 'switcher_offset_x', 18 ) ) );
+		$off_y = max( 0, min( 500, (int) MLOUNTR_Languages::get( 'switcher_offset_y', 18 ) ) );
 		$html  = self::markup( $style );
 		if ( '' === $html ) {
 			return;
 		}
 		++self::$rendered;
 		$theme = (string) MLOUNTR_Languages::sw( 'floating', 'theme', 'dark' );
-		echo self::wrap( '<div class="mt-floating mt-pos-' . esc_attr( $pos ) . ' mt-theme-' . esc_attr( $theme ) . '">' . $html . '</div>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		echo self::wrap( '<div class="mt-floating mt-pos-' . esc_attr( $pos ) . ' mt-theme-' . esc_attr( $theme ) . '" style="--mt-sw-x:' . (int) $off_x . 'px;--mt-sw-y:' . (int) $off_y . 'px">' . $html . '</div>' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 	}
 }

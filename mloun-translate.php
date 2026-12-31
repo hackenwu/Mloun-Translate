@@ -3,7 +3,7 @@
  * Plugin Name:       Mloun Translate
  * Plugin URI:        https://wordpress.org/plugins/mloun-translate/
  * Description:       Add extra languages without duplicating content — translations live in a dictionary and render at runtime, with a front-end visual editor.
- * Version: 0.99.248
+ * Version: 0.99.249
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Mloun
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'MLOUNTR_DB_VERSION', '5' );
-define( 'MLOUNTR_VERSION', '0.99.248' );
+define( 'MLOUNTR_VERSION', '0.99.249' );
 define( 'MLOUNTR_FILE', __FILE__ );
 define( 'MLOUNTR_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLOUNTR_URL', plugin_dir_url( __FILE__ ) );
@@ -194,7 +194,11 @@ if ( class_exists( 'MLOUNTR_Cache' ) ) {
  *
  * load_plugin_textdomain() is discouraged for wordpress.org plugins (WordPress
  * loads hosted language packs on its own), so the bundled file is opened by
- * path instead: official pack first, bundled fallback second.
+ * path instead. The bundled file is the source of truth: it ships with the
+ * release and is always in sync with the UI strings. A wordpress.org pack can
+ * lag behind a release, which would leave brand-new strings untranslated —
+ * therefore the bundled file wins whenever it exists, and the pack is only a
+ * fallback for locales we do not bundle.
  *
  * @return void
  */
@@ -203,14 +207,15 @@ function mlountr_load_bundled_translations() {
 	if ( ! $locale ) {
 		return;
 	}
-	if ( file_exists( WP_LANG_DIR . '/plugins/mloun-translate-' . $locale . '.mo' ) ) {
-		return; // wordpress.org pack: leave it to WordPress.
-	}
 	$bundled = MLOUNTR_DIR . 'languages/mloun-translate-' . $locale . '.mo';
-	if ( ! file_exists( $bundled ) || is_textdomain_loaded( 'mloun-translate' ) ) {
+	if ( file_exists( $bundled ) ) {
+		unload_textdomain( 'mloun-translate' );
+		load_textdomain( 'mloun-translate', $bundled );
 		return;
 	}
-	load_textdomain( 'mloun-translate', $bundled );
+	if ( is_textdomain_loaded( 'mloun-translate' ) ) {
+		return;
+	}
 }
 
 function mlountr_bootstrap() {

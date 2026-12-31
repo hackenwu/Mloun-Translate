@@ -166,6 +166,8 @@ class MLOUNTR_Languages {
 			'mo_prefer_official' => 0,
 			'switcher_fixed' => 1,
 			'switcher_position' => 'bottom-right',
+			'switcher_offset_x' => 18,
+			'switcher_offset_y' => 18,
 			'switcher_style' => 'dropdown',
 			'edit_mode'     => 'pencil',
 			'translate_numbers' => 0,
