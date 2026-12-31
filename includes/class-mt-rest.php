@@ -1601,16 +1601,23 @@ class MLOUNTR_REST {
 	 * @return string
 	 */
 	private static function restore_terms( $text, array $terms ) {
-		$i = 0;
-		foreach ( self::ordered_terms( $terms ) as $src => $tgt ) {
-			$token = '[[MT' . $i . ']]';
-			if ( false !== stripos( $text, $token ) ) {
-				$text = str_ireplace( $token, $tgt, $text );
-			}
-			$text = preg_replace( '/\[\[\s*MT\s*' . $i . '\s*\]\]/i', $tgt, $text );
-			$i++;
+		if ( '' === (string) $text || ! $terms ) {
+			return $text;
 		}
-		return $text;
+		// Token index => locked target, in the exact order protect_terms used.
+		$targets = array_values( self::ordered_terms( $terms ) );
+		// Providers sometimes mangle the [[MTn]] token: a bracket pair goes
+		// missing ("[MT3]"), spaces appear inside, case changes. Accept 1–2
+		// brackets and arbitrary inner whitespace so the locked target still
+		// lands back in the text instead of leaking onto the page.
+		return preg_replace_callback(
+			'/\[\[?\s*MT\s*(\d+)\s*\]?\]/i',
+			function ( $m ) use ( $targets ) {
+				$i = (int) $m[1];
+				return isset( $targets[ $i ] ) ? $targets[ $i ] : $m[0];
+			},
+			(string) $text
+		);
 	}
 
 	private static function provider_translate( array $texts, $lang ) {
@@ -1632,7 +1639,15 @@ class MLOUNTR_REST {
 				foreach ( $texts as $i => $orig ) {
 					$key = isset( $sent[ $i ] ) ? $sent[ $i ] : $orig;
 					if ( isset( $out[ $key ] ) ) {
-						$map[ (string) $orig ] = self::restore_terms( (string) $out[ $key ], $terms );
+						$value = self::restore_terms( (string) $out[ $key ], $terms );
+						// Defense in depth: never persist a translation that still
+						// carries an MT token (provider-invented index, exotic
+						// mangling). Leave it pending so it lands in Untranslated
+						// instead of leaking "[MT3]" onto the site.
+						if ( preg_match( '/\[{1,2}\s*MT\s*\d+/i', $value ) ) {
+							continue;
+						}
+						$map[ (string) $orig ] = $value;
 					}
 				}
 				return $map;
@@ -1828,7 +1843,8 @@ class MLOUNTR_REST {
 	 * @return int
 	 */
 	public static function chars_today() {
-		return (int) get_option( 'mlountr_chars_' . gmdate( 'Y-m-d' ), 0 );
+		// Site-local day, same key basis the PRO dashboard reads back.
+		return (int) get_option( 'mlountr_chars_' . current_time( 'Y-m-d' ), 0 );
 	}
 
 	/**
@@ -1854,7 +1870,7 @@ class MLOUNTR_REST {
 		if ( $n <= 0 ) {
 			return;
 		}
-		$key = 'mlountr_chars_' . gmdate( 'Y-m-d' );
+		$key = 'mlountr_chars_' . current_time( 'Y-m-d' ); // Site-local day: the budget tab, the interface badge and PRO all read this key.
 		update_option( $key, (int) get_option( $key, 0 ) + $n, false );
 	}
 

@@ -4,7 +4,7 @@ Tags: translation, multilingual, localization, language switcher, i18n
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.99.246
+Stable tag: 0.99.248
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,13 @@ The administrator can change or remove every key at any time from Settings, and 
 Plugin privacy policy: https://mloun.com/privacy-policy/
 
 == Changelog ==
+
+= 0.99.248 =
+* Fix locked-term tokens leaking onto the site: providers may mangle the [[MTn]] placeholder (drop a bracket pair, add inner spaces, change case), and the restore step only recognised the exact double-bracket form, so "[MT3]" ended up saved in translations and rendered in footers and body text. The restore now accepts 1–2 bracket pairs, arbitrary inner whitespace and any case, and translations that still carry an MT token are never persisted — they stay pending and surface in Untranslated instead.
+
+= 0.99.247 =
+
+* Fix: the daily character counter now uses the site timezone instead of UTC, so the budget tab, the interface quota badge and the PRO dashboard all count the same day (previously the PRO dashboard could clamp remaining characters with yesterday's spend). PRO 0.10.39 pairs with this: the budget shows total characters used on both counters and remaining = limit minus the sum of both.
 
 = 0.99.246 =
 
